@@ -9,8 +9,14 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, Union
 
 import numpy as np
 import polars as pl
-from beartype.vale import IsEqual
 from numpy import ndarray
+
+try:
+    # beartype is optional: it is only needed for runtime type checking
+    # (MESA_FRAMES_RUNTIME_TYPECHECKING), so the package must import without it.
+    from beartype.vale import IsEqual
+except ImportError:
+    IsEqual = None
 
 # import geopolars as gpl # TODO: Uncomment when geopolars is available
 
@@ -50,7 +56,7 @@ PolarsDataFrameInput = Union[
     Sequence[Any],
     np.ndarray,
     ArrowTable,
-    pd.DataFrame,
+    PandasDataFrame,
 ]
 PolarsMask = pl.Expr | pl.Series | pl.DataFrame | AgnosticMask
 AgentPolarsMask = AgnosticAgentMask | pl.Expr | pl.Series | pl.DataFrame | Sequence[int]
@@ -84,7 +90,10 @@ Mask = PolarsMask
 AgentMask = AgentPolarsMask
 IdsLike = AgnosticIds | PolarsIdsLike
 ArrayLike = ndarray | Series | Sequence
-Infinity = Annotated[float, IsEqual[math.inf]]  # Only accepts math.inf
+if IsEqual is not None:
+    Infinity = Annotated[float, IsEqual[math.inf]]  # Only accepts math.inf
+else:
+    Infinity = float
 
 from typing_extensions import TypeAliasType
 
