@@ -347,6 +347,8 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
                 values_series = pl.Series(values)
             else:
                 values_series = pl.repeat(values, len(masked_df))
+            if masked_df.width == 0 and isinstance(values_series, pl.Series):
+                return values_series.to_frame(attr_name)
             return masked_df.with_columns(values_series.alias(attr_name))
 
         if isinstance(attr_names, str) and values is not None:
@@ -366,12 +368,18 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
                 "attr_names must be a string, a collection of string or a dictionary with columns as keys and values."
             )
         unique_id_column = None
+
         if "unique_id" not in obj._df:
             unique_id_column = self._generate_unique_ids(len(masked_df)).alias(
                 "unique_id"
             )
-            obj._df = obj._df.with_columns(unique_id_column)
+            obj._df = (
+                unique_id_column.to_frame()
+                if obj._df.width == 0
+                else obj._df.with_columns(unique_id_column)
+            )
             masked_df = masked_df.with_columns(unique_id_column)
+
         b_mask = obj._get_bool_mask(mask)
         non_masked_df = obj._df.filter(b_mask.not_())
         original_index = obj._df.select("unique_id")

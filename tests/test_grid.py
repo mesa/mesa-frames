@@ -609,6 +609,18 @@ class TestGrid:
             == expected_neighbors
         )
 
+        # Ensure per-position radii on a hex grid are not overwritten by in-between offsets
+        var_radii = grid_hexagonal.get_neighborhood(radius=[1, 4], pos=[[5, 4], [5, 5]])
+        first_center = var_radii.filter(
+            (pl.col("dim_0_center") == 5) & (pl.col("dim_1_center") == 4)
+        )
+        second_center = var_radii.filter(
+            (pl.col("dim_0_center") == 5) & (pl.col("dim_1_center") == 5)
+        )
+        assert len(first_center) == 6
+        assert first_center["radius"].max() == 1
+        assert second_center["radius"].max() == 4
+
     def test_get_neighbors(
         self,
         fix2_AgentSet: ExampleAgentSet,

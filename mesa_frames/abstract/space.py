@@ -1408,22 +1408,26 @@ class AbstractGrid(AbstractDiscreteSpace):
             # We need to add in-between cells for hexagonal grids
             # In-between offsets (for every radius k>=2, we need k-1 in-between cells)
             in_between_cols = ["in_between_dim_0", "in_between_dim_1"]
-            radius_srs = self._srs_constructor(
+
+            in_between_radius_srs = self._srs_constructor(
                 np.repeat(np.arange(1, max_radius + 1), np.arange(0, max_radius)),
                 name="radius",
             )
-            radius_df = self._srs_to_df(radius_srs)
-            radius_df = self._df_with_columns(
-                radius_df,
-                self._df_groupby_cumcount(radius_df, "radius", name="offset"),
+            in_between_radius_df = self._srs_to_df(in_between_radius_srs)
+            in_between_radius_df = self._df_with_columns(
+                in_between_radius_df,
+                self._df_groupby_cumcount(
+                    in_between_radius_df, "radius", name="offset"
+                ),
                 new_columns="offset",
             )
 
             in_between_df = self._df_join(
                 self._in_between_offsets,
-                radius_df,
+                in_between_radius_df,
                 how="cross",
             )
+
             # We multiply the radius to get the directional cells
             in_between_df = self._df_with_columns(
                 in_between_df,
@@ -1461,7 +1465,6 @@ class AbstractGrid(AbstractDiscreteSpace):
             neighbors_df = self._df_concat(
                 [neighbors_df, in_between_df], how="vertical"
             )
-            radius_df = self._df_drop_columns(radius_df, "offset")
 
         neighbors_df = self._df_join(
             neighbors_df, pos_df, how="cross", suffix="_center"

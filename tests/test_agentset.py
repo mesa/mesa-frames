@@ -356,6 +356,28 @@ class Test_AgentSet:
         result = agents.set("wealth", [100, 200, 300, 400], inplace=False)
         assert result.df["wealth"].to_list() == [100, 200, 300, 400]
 
+    def test_set_empty_agentset(self):
+        # Assigning a Series/sequence initializes rows and unique_id on an empty AgentSet
+        agents = ExampleAgentSet(Model())
+        agents["wealth"] = agents.starting_wealth
+        assert agents.df.shape == (4, 2)
+
+        # Multi-column assignment on an empty AgentSet
+        multi = ExampleAgentSet(Model())
+        multi[["wealth", "age"]] = ([1, 2], [10, 20])
+        assert multi.df.shape == (2, 3)
+
+        # Scalar assignment on an empty AgentSet creates schema with 0 rows
+        scalar = ExampleAgentSet(Model())
+        scalar["wealth"] = 10
+        assert scalar.df.shape == (0, 2)
+
+        # An emptied AgentSet with existing columns must still reject mismatched lengths
+        agents.remove(agents.df["unique_id"])
+        assert len(agents.df) == 0
+        with pytest.raises(pl.exceptions.ShapeError):
+            agents["wealth"] = [1, 2, 3, 4]
+
     def test_shuffle(self, fix1_AgentSet: ExampleAgentSet):
         agents = fix1_AgentSet
         for _ in range(10):
