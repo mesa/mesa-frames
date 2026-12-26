@@ -160,7 +160,7 @@ class TestDataCollector:
             model=model,
             model_reporters={
                 "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets._agentsets
+                    len(agentset) for agentset in model.sets
                 )
             },
             agent_reporters={
@@ -219,7 +219,7 @@ class TestDataCollector:
             model=model,
             model_reporters={
                 "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets._agentsets
+                    len(agentset) for agentset in model.sets
                 )
             },
             agent_reporters={
@@ -275,7 +275,7 @@ class TestDataCollector:
             trigger=custom_trigger,
             model_reporters={
                 "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets._agentsets
+                    len(agentset) for agentset in model.sets
                 )
             },
             agent_reporters={
@@ -357,7 +357,7 @@ class TestDataCollector:
                 trigger=custom_trigger,
                 model_reporters={
                     "total_agents": lambda model: sum(
-                        len(agentset) for agentset in model.sets._agentsets
+                        len(agentset) for agentset in model.sets
                     )
                 },
                 agent_reporters={
@@ -433,7 +433,7 @@ class TestDataCollector:
                 trigger=custom_trigger,
                 model_reporters={
                     "total_agents": lambda model: sum(
-                        len(agentset) for agentset in model.sets._agentsets
+                        len(agentset) for agentset in model.sets
                     )
                 },
                 agent_reporters={
@@ -509,7 +509,7 @@ class TestDataCollector:
             trigger=custom_trigger,
             model_reporters={
                 "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets._agentsets
+                    len(agentset) for agentset in model.sets
                 )
             },
             agent_reporters={
@@ -558,7 +558,7 @@ class TestDataCollector:
             trigger=custom_trigger,
             model_reporters={
                 "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets._agentsets
+                    len(agentset) for agentset in model.sets
                 )
             },
             agent_reporters={
@@ -703,7 +703,7 @@ class TestDataCollector:
                 trigger=custom_trigger,
                 model_reporters={
                     "total_agents": lambda model: sum(
-                        len(agentset) for agentset in model.sets._agentsets
+                        len(agentset) for agentset in model.sets
                     )
                 },
                 agent_reporters={
