@@ -96,13 +96,14 @@ class Test_AgentSet:
         assert isinstance(agents.random, Generator)
         assert agents.starting_wealth.to_list() == [1, 2, 3, 4]
 
-    def test_add_preserves_selection(self, fix1_AgentSet: ExampleAgentSet):
-        agents = fix1_AgentSet
-        agents.select(agents["wealth"] > 2)
-        result = agents.add({"wealth": [5, 6], "age": [50, 60]}, inplace=False)
+    def test_add_preserves_selection(self):
+        agents = ExampleAgentSet(Model())
+        agents.add({"age": [10, 20]})
+        agents.select(agents["age"] > 10)
+        result = agents.add({"age": [30, 40]}, inplace=False)
 
-        assert result.active_agents["wealth"].to_list() == [3, 4, 5, 6]
-        assert agents.active_agents["wealth"].to_list() == [3, 4]
+        assert result.active_agents["age"].to_list() == [20, 30, 40]
+        assert agents.active_agents["age"].to_list() == [20]
 
     def test_add(
         self,
