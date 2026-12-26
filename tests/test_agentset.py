@@ -92,9 +92,17 @@ class Test_AgentSet:
         assert agents.model == model
         assert isinstance(agents.df, pl.DataFrame)
         assert agents.df["age"].to_list() == [0, 1, 2, 3]
-        assert isinstance(agents._mask, pl.Series)
+        assert agents.active_agents.equals(agents.df)
         assert isinstance(agents.random, Generator)
         assert agents.starting_wealth.to_list() == [1, 2, 3, 4]
+
+    def test_add_preserves_selection(self, fix1_AgentSet: ExampleAgentSet):
+        agents = fix1_AgentSet
+        agents.select(agents["wealth"] > 2)
+        result = agents.add({"wealth": [5, 6], "age": [50, 60]}, inplace=False)
+
+        assert result.active_agents["wealth"].to_list() == [3, 4, 5, 6]
+        assert agents.active_agents["wealth"].to_list() == [3, 4]
 
     def test_add(
         self,
@@ -256,6 +264,7 @@ class Test_AgentSet:
 
         # Test with default arguments. Should select all agents
         selected = agents.select(inplace=False)
+        assert selected is not agents
         assert (
             selected.active_agents["wealth"].to_list() == agents.df["wealth"].to_list()
         )
@@ -522,11 +531,6 @@ class Test_AgentSet:
         assert agents2.df.is_empty()
         assert agents.df["wealth"].to_list() == [1, 2, 3, 4]
 
-    def test_get_obj(self, fix1_AgentSet: ExampleAgentSet):
-        agents = fix1_AgentSet
-        assert agents._get_obj(inplace=True) is agents
-        assert agents._get_obj(inplace=False) is not agents
-
     def test_agents(
         self,
         fix1_AgentSet: ExampleAgentSet,
@@ -544,7 +548,8 @@ class Test_AgentSet:
         agents = fix1_AgentSet
 
         # Test with select
-        agents.select(agents.df["wealth"] > 2, inplace=True)
+        selected = agents.select(agents.df["wealth"] > 2, inplace=True)
+        assert selected is agents
         assert all(agents.active_agents["unique_id"] == agents["unique_id"][2, 3])
 
         # Test with active_agents.setter
