@@ -60,4 +60,4 @@ from mesa_frames.concrete.space import Grid
 
 __all__ = ["AgentSetRegistry", "AgentSet", "Model", "Grid", "DataCollector"]
 
-__version__ = "0.1.1.dev0"
+__version__ = "0.2.0rc1"
