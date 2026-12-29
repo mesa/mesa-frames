@@ -770,3 +770,60 @@ class TestSetValues:
         with pytest.raises(KeyError, match="is a mask"):
             wealth_agents[key] = False
         assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4]
+
+
+class TestBirthsAndDeathsOnGrid:
+    @pytest.fixture
+    def agents(self, wealth_agents: WealthAgents) -> WealthAgents:
+        model = wealth_agents.model
+        model.space = Grid(model, [2, 3], capacity=1)
+        model.space.place_agents(wealth_agents, [[0, 0], [0, 1], [0, 2], [1, 0]])
+        return wealth_agents
+
+    @pytest.mark.parametrize(
+        "die",
+        [
+            lambda a, ids: a.remove(ids),
+            lambda a, ids: a.discard(ids),
+            lambda a, ids: a.discard([*ids, 12345]),
+            lambda a, ids: a.__isub__(ids),
+            lambda a, ids: a.model.sets.do("remove", ids),
+            lambda a, ids: a.do("die", mask=a["wealth"] < 3),
+            # What models had to do before the cells were freed automatically
+            lambda a, ids: (a.remove(ids), a.model.space.remove_agents(ids)),
+            lambda a, ids: (a.model.space.remove_agents(ids), a.remove(ids)),
+        ],
+        ids="remove discard discard_unknown -= registry_do masked_do then_space space_first".split(),
+    )
+    def test_death_frees_the_cell(self, agents: WealthAgents, die):
+        space, ids = agents.model.space, agents["unique_id"]
+        die(agents, ids[:2])
+        assert agents["wealth"].to_list() == [3, 4]
+        assert space.agents["agent_id"].to_list() == ids[2:].to_list()
+        assert space.remaining_capacity == 4
+        assert len(space.empty_cells) == 4
+
+    @pytest.mark.parametrize(
+        "die",
+        [
+            lambda a, ids: a.remove(ids, inplace=False),
+            lambda a, ids: a.copy(deep=True).remove(ids),
+            lambda a, ids: a.do("remove", ids, inplace=False),
+            lambda a, ids: a.model.sets.do("remove", ids, inplace=False),
+            lambda a, ids: a.model.sets.remove(a.name, inplace=False),
+        ],
+        ids="remove copy do registry_do registry_remove".split(),
+    )
+    def test_death_in_a_copy_leaves_the_grid_alone(self, agents: WealthAgents, die):
+        die(agents, agents["unique_id"][:2])
+        assert len(agents) == len(agents.model.space.agents) == 4
+        assert agents.model.space.remaining_capacity == 2
+
+    def test_newborns_can_be_placed_right_away(self, agents: WealthAgents):
+        def birth_and_place():
+            agents.birth()
+            agents.model.space.place_to_empty(agents["unique_id"][-1:])
+
+        agents.birth_and_place = birth_and_place
+        agents.do("birth_and_place")
+        assert len(agents) == len(agents.model.space.agents) == 5
