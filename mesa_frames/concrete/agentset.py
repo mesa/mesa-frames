@@ -81,7 +81,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         "_df": ("clone", []),
     }
     _copy_only_reference: list[str] = ["_model", "_mask"]
-    _mask: pl.Expr | pl.Series
+    _mask: pl.Series
 
     def __init__(
         self, model: mesa_frames.concrete.model.Model, name: str | None = None
@@ -208,8 +208,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         obj._df = pl.concat([obj._df, new_agents], how="diagonal_relaxed")
 
         # Keep the existing selection and mark the appended agents as active.
-        if isinstance(obj._mask, pl.Series):
-            obj._mask = obj._mask.extend_constant(True, len(new_agents))
+        obj._mask = obj._mask.extend_constant(True, len(new_agents))
 
         return obj
 
@@ -261,32 +260,44 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         inplace: bool = True,
         **kwargs,
     ) -> Self | Any:
-        masked_df = self._get_masked_df(mask)
-        # If the mask is empty, we can use the object as is
-        if len(masked_df) == len(self._df):
-            obj = self._get_obj(inplace)
-            method = getattr(obj, method_name)
-            result = method(*args, **kwargs)
-        else:  # If the mask is not empty, we need to create a new masked AbstractAgentSet and concatenate the AbstractAgentSets at the end
-            obj = self._get_obj(inplace=False)
-            obj._df = masked_df
-            original_masked_index = obj._get_obj_copy(obj.index)
-            method = getattr(obj, method_name)
-            result = method(*args, **kwargs)
-            obj._concatenate_agentsets(
-                [self],
-                duplicates_allowed=True,
-                keep_first_only=True,
-                original_masked_index=original_masked_index,
-            )
-            if inplace:
-                for key, value in obj.__dict__.items():
-                    setattr(self, key, value)
-                obj = self
-        if return_results:
-            return result
+        obj = self._get_obj(inplace)
+        ids = (
+            None
+            if mask is None
+            else obj._get_masked_df(mask).get_column("unique_id", default=None)
+        )
+        if ids is None or ids.n_unique() == len(obj):
+            result = getattr(obj, method_name)(*args, **kwargs)
         else:
-            return obj
+            # Run on a part with only these agents. Meanwhile the model still sees them all.
+            part = object.__new__(type(obj))
+            part.__dict__.update(obj.__dict__)
+            b_mask = obj.index.is_in(ids.implode())
+            part._df, part._mask = obj._df.filter(b_mask), obj._mask.filter(b_mask)
+            result = getattr(part, method_name)(*args, **kwargs)
+            obj._merge_part(part, ids)
+        return result if return_results else obj
+
+    def _merge_part(self, part: Self, ids: pl.Series) -> None:
+        """Replace the agents in ``ids`` by those in ``part``. New agents go at the end."""
+        order = self.index
+        b_mask = order.is_in(ids.implode())
+        others = self._df.filter(~b_mask)
+        active = pl.concat(
+            [part.index.filter(part._mask), order.filter(~b_mask & self._mask)]
+        )
+        df = pl.concat([part._df, others], how="diagonal_relaxed")
+        self.__dict__.update(part.__dict__)
+        self._df = pl.concat(
+            [
+                order.to_frame().join(
+                    df, on="unique_id", how="inner", maintain_order="left"
+                ),
+                df.filter(~df["unique_id"].is_in(order.implode())),
+            ],
+            how="diagonal_relaxed",
+        )
+        self._update_mask(active)
 
     def get(
         self,
@@ -380,7 +391,8 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         original_index = obj._df.select("unique_id")
         obj._df = pl.concat([non_masked_df, masked_df], how="diagonal_relaxed")
         obj._df = original_index.join(obj._df, on="unique_id", how="left")
-        obj._update_mask(original_index["unique_id"], unique_id_column)
+        if unique_id_column is not None:
+            obj._mask = pl.repeat(True, len(obj._df), dtype=pl.Boolean, eager=True)
         return obj
 
     def select(
@@ -406,11 +418,13 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
 
     def shuffle(self, inplace: bool = True) -> Self:
         obj = self._get_obj(inplace)
+        active = obj.index.filter(obj._mask)
         obj._df = obj._df.sample(
             fraction=1,
             shuffle=True,
             seed=obj.random.integers(np.iinfo(np.int32).max),
         )
+        obj._update_mask(active)
         return obj
 
     def sort(
@@ -425,73 +439,15 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             descending = not ascending
         else:
             descending = [not a for a in ascending]
+        active = obj.index.filter(obj._mask)
         obj._df = obj._df.sort(by=by, descending=descending, **kwargs)
+        obj._update_mask(active)
         return obj
-
-    def _concatenate_agentsets(
-        self,
-        agentsets: Iterable[Self],
-        duplicates_allowed: bool = True,
-        keep_first_only: bool = True,
-        original_masked_index: pl.Series | None = None,
-    ) -> Self:
-        if not duplicates_allowed:
-            indices_list = [self._df["unique_id"]] + [
-                agentset._df["unique_id"] for agentset in agentsets
-            ]
-            all_indices = pl.concat(indices_list)
-            if all_indices.is_duplicated().any():
-                raise ValueError(
-                    "Some ids are duplicated in the AgentSets that are trying to be concatenated"
-                )
-        if duplicates_allowed & keep_first_only:
-            # Find the original_index list (ie longest index list), to sort correctly the rows after concatenation
-            max_length = max(len(agentset) for agentset in agentsets)
-            for agentset in agentsets:
-                if len(agentset) == max_length:
-                    original_index = agentset._df["unique_id"]
-            final_dfs = [self._df]
-            final_active_indices = [self._df["unique_id"]]
-            final_indices = self._df["unique_id"].clone()
-            for obj in iter(agentsets):
-                # Remove agents that are already in the final DataFrame
-                final_dfs.append(
-                    obj._df.filter(pl.col("unique_id").is_in(final_indices).not_())
-                )
-                # Add the indices of the active agents of current AgentSet
-                final_active_indices.append(obj._df.filter(obj._mask)["unique_id"])
-                # Update the indices of the agents in the final DataFrame
-                final_indices = pl.concat(
-                    [final_indices, final_dfs[-1]["unique_id"]], how="vertical"
-                )
-            # Left-join original index with concatenated dfs to keep original ids order
-            final_df = original_index.to_frame().join(
-                pl.concat(final_dfs, how="diagonal_relaxed"), on="unique_id", how="left"
-            )
-            #
-            final_active_index = pl.concat(final_active_indices, how="vertical")
-
-        else:
-            final_df = pl.concat([obj._df for obj in agentsets], how="diagonal_relaxed")
-            final_active_index = pl.concat(
-                [obj._df.filter(obj._mask)["unique_id"] for obj in agentsets]
-            )
-        final_mask = final_df["unique_id"].is_in(final_active_index)
-        self._df = final_df
-        self._mask = final_mask
-        # If some ids were removed in the do-method, we need to remove them also from final_df
-        if not isinstance(original_masked_index, type(None)):
-            ids_to_remove = original_masked_index.filter(
-                original_masked_index.is_in(self._df["unique_id"]).not_()
-            )
-            if not ids_to_remove.is_empty():
-                self.remove(ids_to_remove, inplace=True)
-        return self
 
     def _get_bool_mask(
         self,
         mask: AgentPolarsMask = None,
-    ) -> pl.Series | pl.Expr:
+    ) -> pl.Series:
         def bool_mask_from_series(mask: pl.Series) -> pl.Series:
             if (
                 isinstance(mask, pl.Series)
@@ -502,7 +458,9 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             return self._df["unique_id"].is_in(mask)
 
         if isinstance(mask, pl.Expr):
-            return mask
+            if self._df.width == 0:
+                return pl.Series(dtype=pl.Boolean)
+            return self._df.with_columns(_mask=mask)["_mask"]
         elif isinstance(mask, pl.Series):
             return bool_mask_from_series(mask)
         elif isinstance(mask, pl.DataFrame):
@@ -515,7 +473,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
                     "DataFrame must have a 'unique_id' column or a single boolean column."
                 )
         elif mask is None or mask == "all":
-            return pl.repeat(True, len(self._df))
+            return pl.repeat(True, len(self._df), dtype=pl.Boolean, eager=True)
         elif mask == "active":
             return self._mask
         elif isinstance(mask, Collection):
@@ -570,27 +528,14 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         return obj.clone()
 
     def _discard(self, ids: PolarsIdsLike) -> Self:
-        mask = self._get_bool_mask(ids)
-
-        if isinstance(self._mask, pl.Series):
-            original_active_indices = self._df.filter(self._mask)["unique_id"]
-
-        self._df = self._df.filter(mask.not_())
-
-        if isinstance(self._mask, pl.Series):
-            self._update_mask(original_active_indices)
-
+        keep = ~self._get_bool_mask(ids)
+        self._df = self._df.filter(keep)
+        self._mask = self._mask.filter(keep)
         return self
 
-    def _update_mask(
-        self, original_active_indices: pl.Series, new_indices: pl.Series | None = None
-    ) -> None:
-        if new_indices is not None:
-            self._mask = self._df["unique_id"].is_in(
-                original_active_indices
-            ) | self._df["unique_id"].is_in(new_indices)
-        else:
-            self._mask = self._df["unique_id"].is_in(original_active_indices)
+    def _update_mask(self, active_ids: pl.Series) -> None:
+        """Select the agents in ``active_ids``."""
+        self._mask = self.index.is_in(active_ids.implode())
 
     def __getattr__(self, key: str) -> Any:
         if key == "name":
@@ -656,7 +601,10 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
     def df(self, agents: pl.DataFrame) -> None:
         if "unique_id" not in agents.columns:
             raise KeyError("DataFrame must have a unique_id column.")
+        # The selection follows the agents; new agents are active, as in ``add``
+        inactive = self.index.filter(~self._mask)
         self._df = agents
+        self._mask = ~self.index.is_in(inactive.implode())
 
     @property
     def active_agents(self) -> pl.DataFrame:
