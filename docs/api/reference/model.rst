@@ -6,10 +6,11 @@ Model
 Quick intro
 -----------
 
-The ``Model`` orchestrates the simulation lifecycle: creating and registering ``AgentSet``s, stepping the simulation, and integrating with ``DataCollector`` and spatial ``Grid``s. Typical usage:
+The ``Model`` orchestrates the simulation lifecycle: creating and registering ``AgentSet`` objects, stepping the simulation, and integrating with ``DataCollector`` and spatial ``Grid`` objects. Typical usage:
 
 - Instantiate ``Model``, add ``AgentSet`` instances to ``model.sets``.
-- Call ``model.sets.do('step')`` inside your model loop to trigger set-level updates.
+- Say what happens in a step in ``step``. By default, it calls ``step`` of all sets.
+- Run the model with ``model.run_for(10)`` or ``model.run_until(10)``. Don't call ``step`` yourself.
 - Use ``DataCollector`` to sample model- and agent-level columns each step.
 
 Minimal example
@@ -31,7 +32,7 @@ Minimal example
             self.dc = DataCollector(self, model_reporters={'avg_wealth': lambda m: m.sets['People'].df['wealth'].mean()})
 
     m = MyModel()
-    m.step()
+    m.run_for(10)
 
 API reference
 -------------
@@ -48,8 +49,9 @@ API reference
 
             Model.__init__
             Model.step
-            Model.run_model
-            Model.reset_randomizer
+            Model.run_for
+            Model.run_until
+            Model.stop
 
         .. rubric:: Accessors / Properties
 
@@ -57,10 +59,10 @@ API reference
             :nosignatures:
             :toctree:
 
-            Model.steps
+            Model.time
+            Model.stopped
             Model.sets
             Model.space
-            Model.seed
 
     .. tab-item:: Full API
 

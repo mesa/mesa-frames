@@ -17,22 +17,6 @@ classes, providing them with Polars-specific DataFrame functionality. It impleme
 the abstract methods defined in the DataFrameMixin, ensuring consistent DataFrame
 operations across the mesa-frames package.
 
-Usage:
-    The PolarsMixin is typically used in combination with other base classes:
-
-    from mesa_frames.abstract import AbstractAgentSet
-    from mesa_frames.concrete.mixin import PolarsMixin
-
-    class AgentSet(AgentSet, PolarsMixin):
-        def __init__(self, model):
-            super().__init__(model)
-            self.sets = pl.DataFrame()  # Initialize empty DataFrame
-
-        def some_method(self):
-            # Use Polars operations provided by the mixin
-            result = self._df_groupby(self.sets, 'some_column')
-            # ... further processing ...
-
 Features:
     - High-performance DataFrame operations using Polars
     - Support for both eager and lazy evaluation
@@ -61,23 +45,31 @@ class PolarsMixin(DataFrameMixin):
     _dtypes_mapping: dict[str, Any] = {
         "int64": pl.Int64,
         "bool": pl.Boolean,
-        "uint64": pl.UInt64,
     }
 
-    def _df_add(
-        self,
-        df: pl.DataFrame,
-        other: pl.DataFrame | Collection[float | int],
-        axis: Literal["index"] | Literal["columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> pl.DataFrame:
-        return self._df_operation(
-            df=df,
-            other=other,
-            operation=lambda x, y: x + y,
-            axis=axis,
-            index_cols=index_cols,
-        )
+    @staticmethod
+    def _df_append(old: pl.DataFrame, new: pl.DataFrame) -> pl.DataFrame:
+        """Put two parts of a DataFrame below each other, with the types of ``old``.
+
+        Integers become floats if needed, but nothing else changes type.
+        """
+        casts = {}
+        for name, dtype in new.schema.items():
+            have = old.schema.get(name, dtype)
+            same_kind = have.base_type() == dtype.base_type()
+            if have == dtype or pl.Null in (have, dtype):
+                continue
+            if (
+                (have.is_integer() and dtype.is_integer())
+                or (have.is_float() and dtype.is_numeric())
+                or {have.base_type(), dtype.base_type()}
+                <= {pl.Enum, pl.Categorical, pl.String}
+                or (same_kind and not have.is_nested())
+            ):
+                casts[name] = have
+            elif not same_kind and not (have.is_numeric() and dtype.is_float()):
+                raise TypeError(f"'{name}' has values of type {have}, not {dtype}.")
+        return pl.concat([old, new.cast(casts)], how="diagonal_relaxed")
 
     def _df_all(
         self,
@@ -206,7 +198,7 @@ class PolarsMixin(DataFrameMixin):
         column: str,
         values: Collection[Any],
     ) -> pl.Series:
-        return pl.Series("contains", values).is_in(df[column])
+        return pl.Series("contains", values).is_in(df[column].implode())
 
     def _df_div(
         self,
@@ -219,58 +211,6 @@ class PolarsMixin(DataFrameMixin):
             df=df,
             other=other,
             operation=lambda x, y: x / y,
-            axis=axis,
-            index_cols=index_cols,
-        )
-
-    def _df_drop_columns(
-        self,
-        df: pl.DataFrame,
-        columns: str | list[str],
-    ) -> pl.DataFrame:
-        return df.drop(columns)
-
-    def _df_drop_duplicates(
-        self,
-        df: pl.DataFrame,
-        subset: str | list[str] | None = None,
-        keep: Literal["first", "last", False] = "first",
-    ) -> pl.DataFrame:
-        # If subset is None, use all columns
-        if subset is None:
-            subset = df.columns
-        original_col_order = df.columns
-        if keep == "first":
-            return (
-                df.group_by(subset, maintain_order=True)
-                .first()
-                .select(original_col_order)
-            )
-        elif keep == "last":
-            return (
-                df.group_by(subset, maintain_order=True)
-                .last()
-                .select(original_col_order)
-            )
-        else:
-            return (
-                df.with_columns(pl.len().over(subset))
-                .filter(pl.col("len") < 2)
-                .drop("len")
-                .select(original_col_order)
-            )
-
-    def _df_ge(
-        self,
-        df: pl.DataFrame,
-        other: pl.DataFrame | Collection[float | int],
-        axis: Literal["index", "columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> pl.DataFrame:
-        return self._df_operation(
-            df=df,
-            other=other,
-            operation=lambda x, y: x >= y,
             axis=axis,
             index_cols=index_cols,
         )
@@ -290,13 +230,15 @@ class PolarsMixin(DataFrameMixin):
             ):
                 return mask
             assert isinstance(index_cols, str)
-            return df[index_cols].is_in(mask)
+            return df[index_cols].is_in(mask.implode())
 
         def bool_mask_from_df(mask: pl.DataFrame) -> pl.Series:
             assert index_cols, list[str]
             mask = mask[index_cols].unique()
             mask = mask.with_columns(in_it=True)
-            return df.join(mask, on=index_cols, how="left")["in_it"].fill_null(False)
+            return df.join(mask, on=index_cols, how="left", maintain_order="left")[
+                "in_it"
+            ].fill_null(False)
 
         if isinstance(mask, pl.Expr):
             result = mask
@@ -338,11 +280,6 @@ class PolarsMixin(DataFrameMixin):
             return df.filter(b_mask)[columns]
         return df.filter(b_mask)
 
-    def _df_groupby_cumcount(
-        self, df: pl.DataFrame, by: str | list[str], name="cum_count"
-    ) -> pl.Series:
-        return df.with_columns(pl.cum_count(by).over(by).alias(name))[name]
-
     @overload
     def _df_index(self, df: pl.DataFrame, index_col: str) -> pl.Series: ...
 
@@ -355,36 +292,6 @@ class PolarsMixin(DataFrameMixin):
         self, df: pl.DataFrame, index_col: str | Collection[str]
     ) -> pl.Series | pl.DataFrame:
         return df[index_col]
-
-    def _df_iterator(self, df: pl.DataFrame) -> Iterator[dict[str, Any]]:
-        return iter(df.iter_rows(named=True))
-
-    def _df_join(
-        self,
-        left: pl.DataFrame,
-        right: pl.DataFrame,
-        index_cols: str | list[str] | None = None,
-        on: str | list[str] | None = None,
-        left_on: str | list[str] | None = None,
-        right_on: str | list[str] | None = None,
-        how: (
-            Literal["left"]
-            | Literal["right"]
-            | Literal["inner"]
-            | Literal["outer"]
-            | Literal["cross"]
-        ) = "left",
-        suffix="_right",
-    ) -> pl.DataFrame:
-        if how == "outer":
-            how = "full"
-        if how == "right":
-            left, right = right, left
-            left_on, right_on = right_on, left_on
-            how = "left"
-        return left.join(
-            right, on=on, left_on=left_on, right_on=right_on, how=how, suffix=suffix
-        )
 
     def _df_lt(
         self,
@@ -412,21 +319,6 @@ class PolarsMixin(DataFrameMixin):
             df=df,
             other=other,
             operation=lambda x, y: x % y,
-            axis=axis,
-            index_cols=index_cols,
-        )
-
-    def _df_mul(
-        self,
-        df: pl.DataFrame,
-        other: pl.DataFrame | Collection[float | int],
-        axis: Literal["index", "columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> pl.DataFrame:
-        return self._df_operation(
-            df=df,
-            other=other,
-            operation=lambda x, y: x * y,
             axis=axis,
             index_cols=index_cols,
         )
@@ -506,21 +398,6 @@ class PolarsMixin(DataFrameMixin):
         else:
             raise ValueError("other must be a DataFrame or a Sequence")
 
-    def _df_or(
-        self,
-        df: pl.DataFrame,
-        other: pl.DataFrame | Collection[float | int],
-        axis: Literal["index"] | Literal["columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> pl.DataFrame:
-        return self._df_operation(
-            df=df,
-            other=other,
-            operation=lambda x, y: x | y,
-            axis=axis,
-            index_cols=index_cols,
-        )
-
     def _df_reindex(
         self,
         df: pl.DataFrame,
@@ -539,14 +416,13 @@ class PolarsMixin(DataFrameMixin):
         if original_index_cols is None:
             original_index_cols = new_index_cols
         result = other.join(
-            df, left_on=new_index_cols, right_on=original_index_cols, how="left"
+            df,
+            left_on=new_index_cols,
+            right_on=original_index_cols,
+            how="left",
+            maintain_order="left",
         )
         return result
-
-    def _df_rename_columns(
-        self, df: pl.DataFrame, old_columns: list[str], new_columns: list[str]
-    ) -> pl.DataFrame:
-        return df.rename(dict(zip(old_columns, new_columns)))
 
     def _df_reset_index(
         self,
@@ -632,16 +508,7 @@ class PolarsMixin(DataFrameMixin):
     ) -> pl.Series:
         if not isinstance(values, Collection):
             values = [values]
-        return pl.Series(values).is_in(pl.Series(srs))
-
-    def _srs_range(
-        self,
-        name: str,
-        start: int,
-        end: int,
-        step: int = 1,
-    ) -> pl.Series:
-        return pl.arange(start=start, end=end, step=step, eager=True).rename(name)
+        return pl.Series(values).is_in(pl.Series(srs).implode())
 
     def _srs_to_df(
         self, srs: pl.Series, index: pl.Series | None = None

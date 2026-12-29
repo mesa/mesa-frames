@@ -80,7 +80,8 @@ Example output directory (frames):
 
 ```text
 examples/sugarscape_ig/backend_frames/results/20251016_173702/
-  model.csv
+  model_0.csv
+  agent_0.csv
   plots/
     gini_<timestamp>_dark.png
     agents_alive_<timestamp>_dark.png
@@ -88,7 +89,7 @@ examples/sugarscape_ig/backend_frames/results/20251016_173702/
     ...
 ```
 
-`model.csv` columns include: `step`, `mean_sugar`, `total_sugar`, `agents_alive`,
+`model_0.csv` columns include: `time`, `mean_sugar`, `total_sugar`, `agents_alive`,
 `gini`, `corr_sugar_metabolism`, `corr_sugar_vision`, plus backend-specific bookkeeping.
 Mesa backend normalises to the same layout (excluding internal columns).
 

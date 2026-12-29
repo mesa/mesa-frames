@@ -80,15 +80,15 @@ class CopyMixin(ABC):
 
         Parameters
         ----------
-        deep : bool, optional
+        deep : bool
             Flag indicating whether to perform a deep copy of the AbstractAgentSetRegistry.
             If True, all attributes of the AbstractAgentSetRegistry will be recursively copied (except attributes in self._copy_reference_only).
             If False, only the top-level attributes will be copied.
             Defaults to False.
-        memo : dict | None, optional
+        memo : dict | None
             A dictionary used to track already copied objects during deep copy.
             Defaults to None.
-        skip : list[str] | None, optional
+        skip : list[str] | None
             A list of attribute names to skip during the copy process.
             Defaults to None.
 
@@ -126,7 +126,9 @@ class CopyMixin(ABC):
 
         # Copy attributes with a reference only
         for attr in self._copy_only_reference:
-            setattr(obj, attr, getattr(self, attr))
+            value = getattr(self, attr)
+            # In a deep copy of the whole model, refer to the copied model
+            setattr(obj, attr, memo.get(id(value), value) if memo else value)
 
         # Copy attributes with a specified method
         for attr in self._copy_with_method:
@@ -135,24 +137,6 @@ class CopyMixin(ABC):
             setattr(obj, attr, getattr(attr_obj, attr_copy_method)(*attr_copy_args))
 
         return obj
-
-    def _get_obj(self, inplace: bool) -> Self:
-        """Get the object to perform operations on.
-
-        Parameters
-        ----------
-        inplace : bool
-            If inplace, return self. Otherwise, return a copy.
-
-        Returns
-        -------
-        Self
-            The object to perform operations on.
-        """
-        if inplace:
-            return self
-        else:
-            return deepcopy(self)
 
     def __copy__(self) -> Self:
         """Create a shallow copy of the AbstractAgentSetRegistry.
@@ -188,15 +172,6 @@ class DataFrameMixin(ABC):
 
     @abstractmethod
     def _df_and(
-        self,
-        df: DataFrame,
-        other: DataFrame | Sequence[float | int],
-        axis: Literal["index", "columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> DataFrame: ...
-
-    @abstractmethod
-    def _df_add(
         self,
         df: DataFrame,
         other: DataFrame | Sequence[float | int],
@@ -287,30 +262,6 @@ class DataFrameMixin(ABC):
     ) -> DataFrame: ...
 
     @abstractmethod
-    def _df_drop_columns(
-        self,
-        df: DataFrame,
-        columns: str | list[str],
-    ) -> DataFrame: ...
-
-    @abstractmethod
-    def _df_drop_duplicates(
-        self,
-        df: DataFrame,
-        subset: str | list[str] | None = None,
-        keep: Literal["first", "last", False] = "first",
-    ) -> DataFrame: ...
-
-    @abstractmethod
-    def _df_ge(
-        self,
-        df: DataFrame,
-        other: DataFrame | Sequence[float | int],
-        axis: Literal["index", "columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> DataFrame: ...
-
-    @abstractmethod
     def _df_get_bool_mask(
         self,
         df: DataFrame,
@@ -330,32 +281,7 @@ class DataFrameMixin(ABC):
     ) -> DataFrame: ...
 
     @abstractmethod
-    def _df_groupby_cumcount(
-        self, df: DataFrame, by: str | list[str], name: str = "cum_count"
-    ) -> Series: ...
-
-    @abstractmethod
     def _df_index(self, df: DataFrame, index_name: str | Collection[str]) -> Index: ...
-
-    @abstractmethod
-    def _df_iterator(self, df: DataFrame) -> Iterator[dict[str, Any]]: ...
-
-    @abstractmethod
-    def _df_join(
-        self,
-        left: DataFrame,
-        right: DataFrame,
-        index_cols: str | list[str] | None = None,
-        on: str | list[str] | None = None,
-        left_on: str | list[str] | None = None,
-        right_on: str | list[str] | None = None,
-        how: Literal["left"]
-        | Literal["right"]
-        | Literal["inner"]
-        | Literal["outer"]
-        | Literal["cross"] = "left",
-        suffix="_right",
-    ) -> DataFrame: ...
 
     @abstractmethod
     def _df_lt(
@@ -368,15 +294,6 @@ class DataFrameMixin(ABC):
 
     @abstractmethod
     def _df_mod(
-        self,
-        df: DataFrame,
-        other: DataFrame | Sequence[float | int],
-        axis: Literal["index", "columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> DataFrame: ...
-
-    @abstractmethod
-    def _df_mul(
         self,
         df: DataFrame,
         other: DataFrame | Sequence[float | int],
@@ -411,29 +328,12 @@ class DataFrameMixin(ABC):
     ) -> Series | DataFrame: ...
 
     @abstractmethod
-    def _df_or(
-        self,
-        df: DataFrame,
-        other: DataFrame | Sequence[float | int],
-        axis: Literal["index", "columns"] = "index",
-        index_cols: str | list[str] | None = None,
-    ) -> DataFrame: ...
-
-    @abstractmethod
     def _df_reindex(
         self,
         df: DataFrame,
         other: Sequence[Hashable] | Index,
         new_index_cols: str | list[str],
         original_index_cols: str | list[str] | None = None,
-    ) -> DataFrame: ...
-
-    @abstractmethod
-    def _df_rename_columns(
-        self,
-        df: DataFrame,
-        old_columns: list[str],
-        new_columns: list[str],
     ) -> DataFrame: ...
 
     @abstractmethod
@@ -491,9 +391,6 @@ class DataFrameMixin(ABC):
         srs: Collection[Any],
         values: Any | Collection[Any],
     ) -> BoolSeries: ...
-
-    @abstractmethod
-    def _srs_range(self, name: str, start: int, end: int, step: int = 1) -> Series: ...
 
     @abstractmethod
     def _srs_to_df(

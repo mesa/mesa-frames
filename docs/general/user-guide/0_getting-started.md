@@ -11,7 +11,7 @@ This approach allows for:
 - Efficient memory usage
 - Improved performance through vectorized operations on agent attributes (This is what makes `mesa-frames` fast)
 
-Objects can be easily subclassed to respect mesa's object-oriented philosophy.
+You subclass `AgentSet` and `Model`, as you subclass `Agent` and `Model` in Mesa.
 
 ### Vectorized Operations ⚡
 
@@ -45,7 +45,7 @@ Here's a comparison between mesa-frames and mesa:
             other_agents = self.df.sample(
                 n=len(self.active_agents),
                 with_replacement=True,
-                seed=self.random.integers(2**31),
+                seed=self.rng.integers(2**31),
             )
 
             # Wealth of wealthy is decreased by 1
@@ -55,7 +55,7 @@ Here's a comparison between mesa-frames and mesa:
             new_wealth = other_agents.group_by("unique_id").len()
 
             # Add the income to the other agents
-            self[new_wealth, "wealth"] += new_wealth["len"]
+            self[new_wealth["unique_id"], "wealth"] += new_wealth["len"]
     ```
 
 === "mesa"
@@ -97,7 +97,7 @@ If you're familiar with mesa, this guide will help you understand the key differ
             receivers = self.df.sample(
                 n=len(self.active_agents),
                 with_replacement=True,
-                seed=self.random.integers(2**31),
+                seed=self.rng.integers(2**31),
             )
             self["active", "wealth"] -= 1
             new_wealth = receivers.group_by("unique_id").len()
@@ -128,13 +128,15 @@ If you're familiar with mesa, this guide will help you understand the key differ
 
     ```python
     class MoneyModel(Model):
-        def __init__(self, N):
-            super().__init__()
+        def __init__(self, N, rng=None):
+            super().__init__(rng=rng)
             self.sets += MoneyAgents(N, self)
 
         def step(self):
             self.sets.do("step")
 
+    model = MoneyModel(1000, rng=42)
+    model.run_for(100)
     ```
 
 === "mesa"
@@ -173,14 +175,14 @@ Behavioral rule: a node activates if the number of active neighbors ≥ its thre
 
     ```python
     class Nodes(AgentSet):
-        # self.df columns: agent_id, active (bool), theta (int)
-        # self.model.space.edges: DataFrame[src, dst]
+        # self.df columns: unique_id, active (bool), theta (int)
+        # self.model.edges: your own DataFrame[src, dst]
         def step(self):
-            E = self.model.space.edges  # [src, dst]
+            E = self.model.edges  # [src, dst]
             # Exposure: active neighbors per dst (vectorized join + groupby)
             exposures = (
                 E.join(
-                    self.df.select(pl.col("agent_id").alias("src"),
+                    self.df.select(pl.col("unique_id").alias("src"),
                                    pl.col("active").alias("src_active")),
                     on="src", how="left"
                 )
@@ -191,7 +193,7 @@ Behavioral rule: a node activates if the number of active neighbors ≥ its thre
             # Behavioral equation applied to all agents, committed in-place
             self.df = (
                 self.df
-                .join(exposures, left_on="agent_id", right_on="dst", how="left")
+                .join(exposures, left_on="unique_id", right_on="dst", how="left")
                 .with_columns(pl.col("k_active").fill_null(0))
                 .with_columns(
                     (pl.col("active") | (pl.col("k_active") >= pl.col("theta")))
@@ -235,8 +237,8 @@ When simultaneous activation is not possible, you need to handle race conditions
 
 1. **Custom UDF with Numba 🔧**: Use a custom User Defined Function (UDF) with Numba for efficient sequential processing.
 
-   - [Polars UDF Guide](https://docs.pola.rs/user-guide/expressions/user-defined-functions/)
+   - [Polars UDF Guide](https://docs.pola.rs/user-guide/expressions/user-defined-python-functions/)
 
 2. **Looping Mechanism 🔁**: Implement a looping mechanism on vectorized operations.
 
-For a more detailed implementation of handling race conditions, see the [Advanced Tutorial](../tutorials/3_advanced_tutorial.ipynb). It walks through the Sugarscape model with instantaneous growback and shows practical patterns for staged vectorization and conflict resolution.
+See also [common patterns](2_patterns.md#conflicts). For a more detailed implementation of handling race conditions, see the [Advanced Tutorial](../tutorials/3_advanced_tutorial.ipynb). It walks through the Sugarscape model with instantaneous growback and shows practical patterns for staged vectorization and conflict resolution.

@@ -2,6 +2,10 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
+pytest.importorskip("typer", reason="needs the docs dependencies")
+
 from typer.testing import CliRunner
 
 from benchmarks import cli
@@ -14,7 +18,7 @@ def test_benchmarks_cli_runs_minimal(tmp_path: Path) -> None:
         cli.app,
         [
             "--models",
-            "boltzmann",
+            "all",
             "--agents",
             "10",
             "--steps",

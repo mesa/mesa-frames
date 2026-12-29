@@ -19,8 +19,7 @@ implementations that use specific DataFrame backends.
 from __future__ import annotations
 
 from abc import abstractmethod
-from collections.abc import Collection, Iterable, Iterator
-from contextlib import suppress
+from collections.abc import Collection
 from typing import Any, Literal, Self, overload
 
 from collections.abc import Callable, Sequence
@@ -64,7 +63,6 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
     def add(
         self,
         agents: DataFrame | DataFrameInput,
-        inplace: bool = True,
     ) -> Self:
         """Add agents to the AbstractAgentSet.
 
@@ -76,8 +74,6 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         ----------
         agents : DataFrame | DataFrameInput
             The agents to add.
-        inplace : bool, optional
-            If True, perform the operation in place, by default True
 
         Returns
         -------
@@ -110,35 +106,30 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         """
         ...
 
-    def discard(self, agents: IdsLike | AgentMask, inplace: bool = True) -> Self:
+    @abstractmethod
+    def discard(self, agents: IdsLike | AgentMask) -> Self:
         """Remove an agent from the AbstractAgentSet. Does not raise an error if the agent is not found.
 
         Parameters
         ----------
         agents : IdsLike | AgentMask
             The ids to remove
-        inplace : bool, optional
-            Whether to remove the agent in place, by default True
 
         Returns
         -------
         Self
             The updated AbstractAgentSet.
         """
-        with suppress(KeyError, ValueError):
-            return self.remove(agents, inplace=inplace)
-        return self._get_obj(inplace)
+        ...
 
     @abstractmethod
-    def remove(self, agents: IdsLike | AgentMask, inplace: bool = True) -> Self:
+    def remove(self, agents: IdsLike | AgentMask) -> Self:
         """Remove agents from this AbstractAgentSet.
 
         Parameters
         ----------
         agents : IdsLike | AgentMask
             The agents or mask to remove.
-        inplace : bool, optional
-            Whether to remove in place, by default True.
 
         Returns
         -------
@@ -147,15 +138,12 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         """
         ...
 
-    @overload
     @abstractmethod
     def do(
         self,
         method_name: str,
         *args: Any,
-        mask: AgentMask | None = None,
         return_results: Literal[False] = False,
-        inplace: bool = True,
         **kwargs: Any,
     ) -> Self: ...
 
@@ -165,9 +153,7 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         self,
         method_name: str,
         *args: Any,
-        mask: AgentMask | None = None,
         return_results: Literal[True],
-        inplace: bool = True,
         **kwargs: Any,
     ) -> Any: ...
 
@@ -176,9 +162,7 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         self,
         method_name: str,
         *args: Any,
-        mask: AgentMask | None = None,
         return_results: bool = False,
-        inplace: bool = True,
         **kwargs: Any,
     ) -> Self | Any:
         """Invoke a method on the AgentSet.
@@ -189,12 +173,8 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
             The name of the method to invoke.
         *args : Any
             Positional arguments to pass to the method
-        mask : AgentMask | None, optional
-            The subset of agents on which to apply the method
-        return_results : bool, optional
+        return_results : bool
             Whether to return the result of the method, by default False
-        inplace : bool, optional
-            Whether the operation should be done inplace, by default False
         **kwargs : Any
             Keyword arguments to pass to the method
 
@@ -231,10 +211,10 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
 
         Parameters
         ----------
-        attr_names : str | Collection[str] | None, optional
+        attr_names : str | Collection[str] | None
             Column name or collection of names to fetch. When ``None``, return
             all agent attributes (excluding any internal identifiers).
-        mask : AgentMask | None, optional
+        mask : AgentMask | None
             Subset selector limiting which agents are included. ``None`` means
             operate on the full set.
 
@@ -250,25 +230,6 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
     def step(self) -> None:
         """Run a single step of the AbstractAgentSet. This method should be overridden by subclasses."""
         ...
-
-    def __add__(self, other: DataFrame | DataFrameInput) -> Self:
-        """Add agents to a new AbstractAgentSet through the + operator.
-
-        Other can be:
-        - A DataFrame: adds the agents from the DataFrame.
-        - A DataFrameInput: passes the input to the DataFrame constructor.
-
-        Parameters
-        ----------
-        other : DataFrame | DataFrameInput
-            The agents to add.
-
-        Returns
-        -------
-        Self
-            A new AbstractAgentSet with the added agents.
-        """
-        return self.add(other, inplace=False)
 
     def __iadd__(self, other: DataFrame | DataFrameInput) -> Self:
         """
@@ -288,23 +249,18 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         Self
             The updated AbstractAgentSet.
         """
-        return self.add(other, inplace=True)
+        return self.add(other)
 
     def __isub__(self, other: IdsLike | AgentMask | DataFrame) -> Self:
         """Remove agents via -= operator."""
-        return self.discard(other, inplace=True)
-
-    def __sub__(self, other: IdsLike | AgentMask | DataFrame) -> Self:
-        """Return a new set with agents removed via - operator."""
-        return self.discard(other, inplace=False)
+        return self.discard(other)
 
     @abstractmethod
     def __getattr__(self, name: str) -> Any:
-        if __debug__:  # Only execute in non-optimized mode
-            if name == "_df":
-                raise AttributeError(
-                    "The _df attribute is not set. You probably forgot to call super().__init__ in the __init__ method."
-                )
+        if name == "_df":
+            raise AttributeError(
+                "The _df attribute is not set. You probably forgot to call super().__init__ in the __init__ method."
+            )
 
     @overload
     def __getitem__(self, key: str | tuple[AgentMask, str]) -> Series | DataFrame: ...
@@ -329,12 +285,20 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         if isinstance(key, tuple):
             return self.get(mask=key[0], attr_names=key[1])
         else:
-            if isinstance(key, str) or (
-                isinstance(key, Collection) and all(isinstance(k, str) for k in key)
-            ):
+            if isinstance(key, str) or self._is_names(key):
                 return self.get(attr_names=key)
             else:
                 return self.get(mask=key)
+
+    @staticmethod
+    def _is_names(key: Any) -> bool:
+        """Whether this is a collection of column names. If it is empty, it is a mask."""
+        return (
+            isinstance(key, Collection)
+            and not isinstance(key, Series)
+            and len(key) > 0
+            and all(isinstance(k, str) for k in key)
+        )
 
     def __contains__(self, agents: int) -> bool:
         """Membership test for an agent id in this set."""
@@ -348,9 +312,6 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
 
     def __str__(self) -> str:
         return f"{self.__class__.__name__}\n {str(self._df)}"
-
-    def __reversed__(self) -> Iterator:
-        return reversed(self._df)
 
     @property
     def df(self) -> DataFrame:
@@ -421,13 +382,9 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
 
         Raises
         ------
-        AttributeError
-            If the model has no space attached.
+        ValueError
+            If the model has no space.
         """
-        if self.space is None:
-            raise AttributeError(
-                "Attempted to access `pos`, but the model has no space attached."
-            )
         pos = self._df_get_masked_df(
             df=self.space.agents, index_cols="agent_id", mask=self.index
         )
@@ -459,7 +416,7 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         return self._model
 
     @property
-    def random(self) -> Generator:
+    def rng(self) -> Generator:
         """Return the random number generator shared with the model.
 
         Returns
@@ -467,7 +424,7 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         Generator
             Generator used for stochastic operations.
         """
-        return self.model.random
+        return self.model.rng
 
     @property
     def space(self) -> mesa_frames.abstract.space.Space | None:
@@ -481,26 +438,25 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         return self.model.space
 
     @abstractmethod
-    def rename(self, new_name: str, inplace: bool = True) -> Self:
+    def rename(self, new_name: str) -> Self:
         """Rename this AgentSet.
 
-        Concrete subclasses must implement the mechanics for coordinating with
-        any containing registry and managing ``inplace`` semantics. The method
-        should update the set's name (or return a renamed copy when
-        ``inplace=False``) while preserving registry invariants.
+        If the set is in the model, its name must be unique there.
 
         Parameters
         ----------
         new_name : str
             Desired new name for this AgentSet.
-        inplace : bool, optional
-            Whether to perform the rename in place. If False, a renamed copy is
-            returned, by default True.
 
         Returns
         -------
         Self
-            The updated AgentSet (or a renamed copy when ``inplace=False``).
+            The updated AgentSet.
+
+        Raises
+        ------
+        ValueError
+            If another set in the model has this name.
         """
         ...
 
@@ -510,26 +466,23 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         attr_names: str | Collection[str] | dict[str, Any] | None = None,
         values: Any | None = None,
         mask: AgentMask | None = None,
-        inplace: bool = True,
     ) -> Self:
         """Update agent attributes, optionally on a masked subset.
 
         Parameters
         ----------
-        attr_names : str | Collection[str] | dict[str, Any] | None, optional
+        attr_names : str | Collection[str] | dict[str, Any] | None
             Attribute(s) to assign. When ``None``, concrete implementations may
             derive targets from ``values``.
-        values : Any | None, optional
+        values : Any | None
             Replacement value(s) aligned with ``attr_names``.
-        mask : AgentMask | None, optional
+        mask : AgentMask | None
             Subset selector limiting which agents are updated.
-        inplace : bool, optional
-            Whether to mutate in place or return an updated copy, by default True.
 
         Returns
         -------
         Self
-            The updated AgentSet (or a modified copy when ``inplace=False``).
+            The updated AgentSet.
         """
         ...
 
@@ -540,43 +493,35 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         filter_func: Callable[[Self], BoolSeries] | None = None,
         n: int | None = None,
         negate: bool = False,
-        inplace: bool = True,
     ) -> Self:
         """Update the active-agent mask using selection criteria.
 
         Parameters
         ----------
-        mask : AgentMask | None, optional
+        mask : AgentMask | None
             Pre-computed mask identifying agents to activate.
-        filter_func : Callable[[Self], BoolSeries] | None, optional
+        filter_func : Callable[[Self], BoolSeries] | None
             Callable evaluated on the agent set to produce an additional mask.
-        n : int | None, optional
+        n : int | None
             Randomly sample ``n`` agents from the selected mask when provided.
-        negate : bool, optional
+        negate : bool
             Invert the effective mask, by default False.
-        inplace : bool, optional
-            Whether to mutate in place or return an updated copy, by default True.
 
         Returns
         -------
         Self
-            The updated AgentSet (or a modified copy when ``inplace=False``).
+            The updated AgentSet.
         """
         ...
 
     @abstractmethod
-    def shuffle(self, inplace: bool = True) -> Self:
+    def shuffle(self) -> Self:
         """Randomly permute agent order.
-
-        Parameters
-        ----------
-        inplace : bool, optional
-            Whether to mutate in place or return a shuffled copy, by default True.
 
         Returns
         -------
         Self
-            The shuffled AgentSet (or a shuffled copy when ``inplace=False``).
+            The shuffled AgentSet.
         """
         ...
 
@@ -585,7 +530,6 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         self,
         by: str | Sequence[str],
         ascending: bool | Sequence[bool] = True,
-        inplace: bool = True,
         **kwargs: Any,
     ) -> Self:
         """Sort agents by one or more columns.
@@ -594,17 +538,15 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         ----------
         by : str | Sequence[str]
             Column name(s) to sort on.
-        ascending : bool | Sequence[bool], optional
+        ascending : bool | Sequence[bool]
             Sort order per column, by default True.
-        inplace : bool, optional
-            Whether to mutate in place or return a sorted copy, by default True.
         **kwargs : Any
             Backend-specific keyword arguments forwarded to the concrete sorter.
 
         Returns
         -------
         Self
-            The sorted AgentSet (or a sorted copy when ``inplace=False``).
+            The sorted AgentSet.
         """
         ...
 
@@ -632,7 +574,7 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
             self.set(attr_names=key, values=values)
             return
 
-        if isinstance(key, Collection) and all(isinstance(k, str) for k in key):
+        if self._is_names(key):
             # Collection of strings are attribute names
             key_set = set(key)
             reserved = key_set & set(mask_literals)

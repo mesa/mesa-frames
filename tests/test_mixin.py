@@ -34,31 +34,6 @@ class TestPolarsMixin:
             },
         )
 
-    def test_df_add(self, mixin: PolarsMixin, df_0: pl.DataFrame, df_1: pl.DataFrame):
-        # Test adding a DataFrame and a sequence element-wise along the rows (axis='index')
-        result = mixin._df_add(df_0[["A", "D"]], df_1["A"], axis="index")
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [5, 7, 9]
-        assert result["D"].to_list() == [5, 7, 9]
-
-        # Test adding a DataFrame and a sequence element-wise along the column (axis='columns')
-        result = mixin._df_add(df_0[["A", "D"]], [1, 2], axis="columns")
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [2, 3, 4]
-        assert result["D"].to_list() == [3, 4, 5]
-
-        # Test adding DataFrames with index-column alignment
-        df_1 = df_1.with_columns(D=pl.col("E"))
-        result = mixin._df_add(
-            df_0[["unique_id", "A", "D"]],
-            df_1[["unique_id", "A", "D"]],
-            axis="index",
-            index_cols="unique_id",
-        )
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [None, None, 7]
-        assert result["D"].to_list() == [None, None, 4]
-
     def test_df_all(self, mixin: PolarsMixin):
         df = pl.DataFrame(
             {
@@ -315,86 +290,6 @@ class TestPolarsMixin:
         assert result["A"].to_list() == [None, None, 0.75]
         assert result["D"].to_list() == [None, None, 3]
 
-    def test_df_drop_columns(self, mixin: PolarsMixin, df_0: pl.DataFrame):
-        # Test with str
-        dropped = mixin._df_drop_columns(df_0, "A")
-        assert isinstance(dropped, pl.DataFrame)
-        assert dropped.columns == ["unique_id", "B", "C", "D"]
-        # Test with list
-        dropped = mixin._df_drop_columns(df_0, ["A", "C"])
-        assert dropped.columns == ["unique_id", "B", "D"]
-
-    def test_df_drop_duplicates(self, mixin: PolarsMixin, df_0: pl.DataFrame):
-        new_df = pl.concat([df_0, df_0], how="vertical")
-        assert len(new_df) == 6
-
-        # Test with all columns
-        dropped = mixin._df_drop_duplicates(new_df)
-        assert isinstance(dropped, pl.DataFrame)
-        assert len(dropped) == 3
-        assert dropped.columns == ["unique_id", "A", "B", "C", "D"]
-
-        # Test with subset (str)
-        other_df = pl.DataFrame(
-            {
-                "unique_id": ["x", "y", "z"],
-                "A": [1, 2, 3],
-                "B": ["d", "e", "f"],
-                "C": [True, True, False],
-                "D": [1, 2, 3],
-            },
-        )
-        new_df = pl.concat([df_0, other_df], how="vertical")
-        dropped = mixin._df_drop_duplicates(new_df, subset="unique_id")
-        assert isinstance(dropped, pl.DataFrame)
-        assert len(dropped) == 3
-
-        # Test with subset (list)
-        dropped = mixin._df_drop_duplicates(new_df, subset=["A", "C"])
-        assert isinstance(dropped, pl.DataFrame)
-        assert len(dropped) == 5
-        assert dropped.columns == ["unique_id", "A", "B", "C", "D"]
-        assert dropped["B"].to_list() == ["a", "b", "c", "e", "f"]
-
-        # Test with subset (list) and keep='last'
-        dropped = mixin._df_drop_duplicates(new_df, subset=["A", "C"], keep="last")
-        assert isinstance(dropped, pl.DataFrame)
-        assert len(dropped) == 5
-        assert dropped.columns == ["unique_id", "A", "B", "C", "D"]
-        assert dropped["B"].to_list() == ["d", "b", "c", "e", "f"]
-
-        # Test with subset (list) and keep=False
-        dropped = mixin._df_drop_duplicates(new_df, subset=["A", "C"], keep=False)
-        assert isinstance(dropped, pl.DataFrame)
-        assert len(dropped) == 4
-        assert dropped.columns == ["unique_id", "A", "B", "C", "D"]
-        assert dropped["B"].to_list() == ["b", "c", "e", "f"]
-
-    def test_df_ge(self, mixin: PolarsMixin, df_0: pl.DataFrame, df_1: pl.DataFrame):
-        # Test comparing the DataFrame with a sequence element-wise along the rows (axis='index')
-        result = mixin._df_ge(df_0[["A", "D"]], df_1["A"], axis="index")
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [False, False, False]
-        assert result["D"].to_list() == [False, False, False]
-
-        # Test comparing the DataFrame with a sequence element-wise along the columns (axis='columns')
-        result = mixin._df_ge(df_0[["A", "D"]], [1, 2], axis="columns")
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [True, True, True]
-        assert result["D"].to_list() == [False, True, True]
-
-        # Test comparing DataFrames with index-column alignment
-        df_1 = df_1.with_columns(D=pl.col("E"))
-        result = mixin._df_ge(
-            df_0[["unique_id", "A", "D"]],
-            df_1[["unique_id", "A", "D"]],
-            axis="index",
-            index_cols="unique_id",
-        )
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [None, None, False]
-        assert result["D"].to_list() == [None, None, True]
-
     def test_df_get_bool_mask(self, mixin: PolarsMixin, df_0: pl.DataFrame):
         # Test with pl.Series[bool]
         mask = mixin._df_get_bool_mask(df_0, "A", pl.Series([True, False, True]))
@@ -448,68 +343,10 @@ class TestPolarsMixin:
         masked = mixin._df_get_masked_df(df_0, "A", [1, 3], negate=True)
         assert len(masked) == 1
 
-    def test_df_groupby_cumcount(self, df_0: pl.DataFrame, mixin: PolarsMixin):
-        result = mixin._df_groupby_cumcount(df_0, "C")
-        assert result.to_list() == [1, 1, 2]
-
     def test_df_index(self, mixin: PolarsMixin, df_0: pl.DataFrame):
         index = mixin._df_index(df_0, "unique_id")
         assert isinstance(index, pl.Series)
         assert index.to_list() == ["x", "y", "z"]
-
-    def test_df_iterator(self, mixin: PolarsMixin, df_0: pl.DataFrame):
-        iterator = mixin._df_iterator(df_0)
-        first_item = next(iterator)
-        assert first_item == {"unique_id": "x", "A": 1, "B": "a", "C": True, "D": 1}
-
-    def test_df_join(self, mixin: PolarsMixin):
-        left = pl.DataFrame({"A": [1, 2], "B": ["a", "b"]})
-        right = pl.DataFrame({"A": [1, 3], "C": ["x", "y"]})
-
-        # Test with 'on' (left join)
-        joined = mixin._df_join(left, right, on="A")
-        assert set(joined.columns) == {"A", "B", "C"}
-        assert joined["A"].to_list() == [1, 2]
-
-        # Test with 'left_on' and 'right_on' (left join)
-        right_1 = pl.DataFrame({"D": [1, 2], "C": ["x", "y"]})
-        joined = mixin._df_join(left, right_1, left_on="A", right_on="D")
-        assert set(joined.columns) == {"A", "B", "C"}
-        assert joined["A"].to_list() == [1, 2]
-
-        # Test with 'right' join
-        joined = mixin._df_join(left, right, on="A", how="right")
-        assert set(joined.columns) == {"A", "B", "C"}
-        assert joined["A"].to_list() == [1, 3]
-
-        # Test with 'inner' join
-        joined = mixin._df_join(left, right, on="A", how="inner")
-        assert set(joined.columns) == {"A", "B", "C"}
-        assert joined["A"].to_list() == [1]
-
-        # Test with 'outer' join
-        joined = mixin._df_join(left, right, on="A", how="outer")
-        assert set(joined.columns) == {"A", "B", "A_right", "C"}
-        assert joined["A"].to_list() == [1, None, 2]
-        assert joined["A_right"].to_list() == [1, 3, None]
-
-        # Test with 'cross' join
-        joined = mixin._df_join(left, right, how="cross")
-        assert set(joined.columns) == {"A", "B", "A_right", "C"}
-        assert len(joined) == 4
-        assert joined.row(0) == (1, "a", 1, "x")
-        assert joined.row(1) == (1, "a", 3, "y")
-        assert joined.row(2) == (2, "b", 1, "x")
-        assert joined.row(3) == (2, "b", 3, "y")
-
-        # Test with different 'suffix'
-        joined = mixin._df_join(left, right, suffix="_r", how="cross")
-        assert set(joined.columns) == {"A", "B", "A_r", "C"}
-        assert len(joined) == 4
-        assert joined.row(0) == (1, "a", 1, "x")
-        assert joined.row(1) == (1, "a", 3, "y")
-        assert joined.row(2) == (2, "b", 1, "x")
-        assert joined.row(3) == (2, "b", 3, "y")
 
     def test_df_lt(self, mixin: PolarsMixin, df_0: pl.DataFrame, df_1: pl.DataFrame):
         # Test comparing the DataFrame with a sequence element-wise along the rows (axis='index')
@@ -561,31 +398,6 @@ class TestPolarsMixin:
         assert result["A"].to_list() == [None, None, 3]
         assert result["D"].to_list() == [None, None, 0]
 
-    def test_df_mul(self, mixin: PolarsMixin, df_0: pl.DataFrame, df_1: pl.DataFrame):
-        # Test multiplying the DataFrame by a sequence element-wise along the rows (axis='index')
-        result = mixin._df_mul(df_0[["A", "D"]], df_1["A"], axis="index")
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [4, 10, 18]
-        assert result["D"].to_list() == [4, 10, 18]
-
-        # Test multiplying the DataFrame by a sequence element-wise along the columns (axis='columns')
-        result = mixin._df_mul(df_0[["A", "D"]], [1, 2], axis="columns")
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [1, 2, 3]
-        assert result["D"].to_list() == [2, 4, 6]
-
-        # Test multiplying DataFrames with index-column alignment
-        df_1 = df_1.with_columns(D=pl.col("E"))
-        result = mixin._df_mul(
-            df_0[["unique_id", "A", "D"]],
-            df_1[["unique_id", "A", "D"]],
-            axis="index",
-            index_cols="unique_id",
-        )
-        assert isinstance(result, pl.DataFrame)
-        assert result["A"].to_list() == [None, None, 12]
-        assert result["D"].to_list() == [None, None, 3]
-
     def test_df_norm(self, mixin: PolarsMixin):
         df = pl.DataFrame({"A": [3, 4], "B": [4, 3]})
         # If include_cols = False
@@ -602,32 +414,6 @@ class TestPolarsMixin:
         assert norm.columns == ["A", "B", "norm"]
         assert norm.row(0, named=True)["norm"] == 5
         assert norm.row(1, named=True)["norm"] == 5
-
-    def test_df_or(self, mixin: PolarsMixin, df_0: pl.DataFrame, df_1: pl.DataFrame):
-        # Test comparing the DataFrame with a sequence element-wise along the rows (axis='index')
-        df_0 = df_0.with_columns(F=pl.Series([True, True, False]))
-        df_1 = df_1.with_columns(F=pl.Series([False, False, True]))
-        result = mixin._df_or(df_0[["C", "F"]], df_1["F"], axis="index")
-        assert isinstance(result, pl.DataFrame)
-        assert result["C"].to_list() == [True, False, True]
-        assert result["F"].to_list() == [True, True, True]
-
-        # Test comparing the DataFrame with a sequence element-wise along the columns (axis='columns')
-        result = mixin._df_or(df_0[["C", "F"]], [True, False], axis="columns")
-        assert isinstance(result, pl.DataFrame)
-        assert result["C"].to_list() == [True, True, True]
-        assert result["F"].to_list() == [True, True, False]
-
-        # Test comparing DataFrames with index-column alignment
-        result = mixin._df_or(
-            df_0[["unique_id", "C", "F"]],
-            df_1[["unique_id", "C", "F"]],
-            axis="index",
-            index_cols="unique_id",
-        )
-        assert isinstance(result, pl.DataFrame)
-        assert result["C"].to_list() == [True, None, True]
-        assert result["F"].to_list() == [True, True, False]
 
     def test_df_reindex(
         self, mixin: PolarsMixin, df_0: pl.DataFrame, df_1: pl.DataFrame
@@ -663,10 +449,6 @@ class TestPolarsMixin:
         assert reindexed["B"].to_list() == ["c", None, None]
         assert reindexed["C"].to_list() == [True, None, None]
         assert reindexed["D"].to_list() == [3, None, None]
-
-    def test_df_rename_columns(self, mixin: PolarsMixin, df_0: pl.DataFrame):
-        renamed = mixin._df_rename_columns(df_0, ["A", "B"], ["X", "Y"])
-        assert renamed.columns == ["unique_id", "X", "Y", "C", "D"]
 
     def test_df_reset_index(self, mixin: PolarsMixin, df_0: pl.DataFrame):
         # with drop = False
@@ -766,16 +548,6 @@ class TestPolarsMixin:
         # Test with numpy array
         result = mixin._srs_contains(srs, np.array([1, 3, 6]))
         assert result.to_list() == [True, True, False]
-
-    def test_srs_range(self, mixin: PolarsMixin):
-        # Test with default step
-        srs = mixin._srs_range("test", 0, 5)
-        assert srs.name == "test"
-        assert srs.to_list() == [0, 1, 2, 3, 4]
-
-        # Test with custom step
-        srs = mixin._srs_range("test", 0, 10, step=2)
-        assert srs.to_list() == [0, 2, 4, 6, 8]
 
     def test_srs_to_df(self, mixin: PolarsMixin):
         srs = pl.Series("test", [1, 2, 3])

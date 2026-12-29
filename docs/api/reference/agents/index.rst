@@ -8,7 +8,7 @@ Quick intro
 
 - ``AgentSet`` stores agents as rows in a Polars-backed table and provides vectorised operations for high-performance updates.
 
-- ``AgentSetRegistry`` (available at ``model.sets``) is the container that holds all ``AgentSet`` instances for a model and provides convenience operations (add/remove sets, step all sets, rename).
+- ``AgentSetRegistry`` (available at ``model.sets``) is the container that holds all ``AgentSet`` instances for a model and provides convenience operations (add/remove sets, step all sets).
 
 - Keep agent logic column-oriented and prefer Polars expressions for updates.
 
@@ -27,7 +27,7 @@ Minimal example
 
         def step(self):
             # vectorised update: increase age for all agents
-            self.df = self.df.with_columns((pl.col("age") + 1).alias("age"))
+            self["age"] += 1
 
     class MyModel(Model):
         def __init__(self):
@@ -36,8 +36,8 @@ Minimal example
             self.sets += MySet(self)
 
     m = MyModel()
-    # step all registered sets (delegates to each AgentSet.step)
-    m.sets.do("step")
+    # by default, a step of the model calls step of all sets
+    m.run_for(1)
 
 API reference
 ---------------------------------
@@ -69,7 +69,7 @@ API reference
 
                AgentSet.df
                AgentSet.model
-               AgentSet.random
+               AgentSet.rng
                AgentSet.space
                AgentSet.active_agents
                AgentSet.inactive_agents
@@ -104,12 +104,9 @@ API reference
                :nosignatures:
                :toctree:
 
-               AgentSet.__add__
                AgentSet.__iadd__
-               AgentSet.__sub__
                AgentSet.__isub__
                AgentSet.__repr__
-               AgentSet.__reversed__
 
          .. tab-item:: Full API
 
@@ -131,7 +128,6 @@ API reference
 
                AgentSetRegistry.__init__
                AgentSetRegistry.copy
-               AgentSetRegistry.rename
 
             .. rubric:: Accessors & Queries
 
@@ -146,7 +142,7 @@ API reference
                AgentSetRegistry.items
                AgentSetRegistry.values
                AgentSetRegistry.model
-               AgentSetRegistry.random
+               AgentSetRegistry.rng
                AgentSetRegistry.space
                AgentSetRegistry.__len__
                AgentSetRegistry.__iter__
@@ -162,14 +158,8 @@ API reference
                AgentSetRegistry.add
                AgentSetRegistry.remove
                AgentSetRegistry.discard
-               AgentSetRegistry.replace
-               AgentSetRegistry.shuffle
-               AgentSetRegistry.sort
                AgentSetRegistry.do
-               AgentSetRegistry.__setitem__
-               AgentSetRegistry.__add__
                AgentSetRegistry.__iadd__
-               AgentSetRegistry.__sub__
                AgentSetRegistry.__isub__
 
             .. rubric:: Representation

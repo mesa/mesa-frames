@@ -62,7 +62,7 @@ class AntsBase(AgentSet):
         """
         # Randomise ordering for movement decisions when required by the
         # implementation (e.g. sequential update uses this shuffle).
-        self.shuffle(inplace=True)
+        self.shuffle()
         # Movement policy implemented by subclasses.
         self.move()
         # Agents harvest sugar on their occupied cells.
@@ -148,7 +148,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬────────────────┬────────────────┐
         # │ agent_id ┆ dim_0_center   ┆ dim_1_center   │
         # │ ---      ┆ ---            ┆ ---            │
-        # │ u64      ┆ i64            ┆ i64            │
+        # │ i64      ┆ i64            ┆ i64            │
         # ╞══════════╪════════════════╪════════════════╡
         current_pos = self.pos.select(
             [
@@ -158,7 +158,7 @@ class AntsParallel(AntsBase):
             ]
         )
 
-        neighborhood = self._build_neighborhood_frame(current_pos)
+        neighborhood = self._build_neighborhood_frame()
         choices, origins, max_rank = self._rank_candidates(neighborhood, current_pos)
         if choices.is_empty():
             return
@@ -171,7 +171,7 @@ class AntsParallel(AntsBase):
         # ┌────────────┬────────────┬────────────┐
         # │ unique_id  ┆ dim_0      ┆ dim_1      │
         # │ ---        ┆ ---        ┆ ---        │
-        # │ u64        ┆ i64        ┆ i64        │
+        # │ i64        ┆ i64        ┆ i64        │
         # ╞════════════╪════════════╪════════════╡
         move_df = pl.DataFrame(
             {
@@ -184,14 +184,8 @@ class AntsParallel(AntsBase):
         # so pass Series/DataFrame directly rather than converting to Python lists.
         self.space.move_agents(move_df["unique_id"], move_df.select(["dim_0", "dim_1"]))
 
-    def _build_neighborhood_frame(self, current_pos: pl.DataFrame) -> pl.DataFrame:
+    def _build_neighborhood_frame(self) -> pl.DataFrame:
         """Assemble the sugar-weighted neighbourhood for each sensing agent.
-
-        Parameters
-        ----------
-        current_pos : pl.DataFrame
-            DataFrame with columns ``agent_id``, ``dim_0_center`` and
-            ``dim_1_center`` describing the current position of each agent.
 
         Returns
         -------
@@ -202,7 +196,7 @@ class AntsParallel(AntsBase):
         """
         # Build a neighbourhood frame: for each agent and visible cell we
         # attach the cell sugar. The raw offsets contain the candidate
-        # cell coordinates and the center coordinates for the sensing agent.
+        # cell coordinates, and the coordinates and id of the sensing agent.
         # Raw neighborhood columns:
         # ┌────────────┬────────────┬────────┬────────────────┬────────────────┐
         # │ dim_0      ┆ dim_1      ┆ radius ┆ dim_0_center   ┆ dim_1_center   │
@@ -225,25 +219,24 @@ class AntsParallel(AntsBase):
         neighborhood_cells = (
             neighborhood_cells.join(sugar_cells, on=["dim_0", "dim_1"], how="left")
             .with_columns(pl.col("sugar").fill_null(0))
-            .rename({"dim_0": "dim_0_candidate", "dim_1": "dim_1_candidate"})
-        )
-
-        neighborhood_cells = neighborhood_cells.join(
-            current_pos,
-            left_on=["dim_0_center", "dim_1_center"],
-            right_on=["dim_0_center", "dim_1_center"],
-            how="left",
+            .rename(
+                {
+                    "agent_id_center": "agent_id",
+                    "dim_0": "dim_0_candidate",
+                    "dim_1": "dim_1_candidate",
+                }
+            )
         )
 
         # Final neighborhood columns:
         # ┌──────────┬────────┬──────────────────┬──────────────────┬────────┐
         # │ agent_id ┆ radius ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  │
         # │ ---      ┆ ---    ┆ ---              ┆ ---              ┆ ---    │
-        # │ u64      ┆ i64    ┆ i64              ┆ i64              ┆ i64    │
+        # │ i64      ┆ i64    ┆ i64              ┆ i64              ┆ i64    │
         # ╞══════════╪════════╪══════════════════╪══════════════════╪════════╡
-        neighborhood_cells = neighborhood_cells.drop(
-            ["dim_0_center", "dim_1_center"]
-        ).select(["agent_id", "radius", "dim_0_candidate", "dim_1_candidate", "sugar"])
+        neighborhood_cells = neighborhood_cells.select(
+            ["agent_id", "radius", "dim_0_candidate", "dim_1_candidate", "sugar"]
+        )
 
         return neighborhood_cells
 
@@ -283,7 +276,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬──────────────────┬──────────────────┬────────┬────────┐
         # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  ┆ radius │
         # │ ---      ┆ ---              ┆ ---              ┆ ---    ┆ ---    │
-        # │ u64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    │
+        # │ i64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    │
         # ╞══════════╪══════════════════╪══════════════════╪════════╪════════╡
         choices = (
             neighborhood.select(
@@ -319,7 +312,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬────────────┬────────────┐
         # │ agent_id ┆ dim_0      ┆ dim_1      │
         # │ ---      ┆ ---        ┆ ---        │
-        # │ u64      ┆ i64        ┆ i64        │
+        # │ i64      ┆ i64        ┆ i64        │
         # ╞══════════╪════════════╪════════════╡
         origins = current_pos.select(
             [
@@ -337,7 +330,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬───────────┐
         # │ agent_id ┆ max_rank │
         # │ ---      ┆ ---       │
-        # │ u64      ┆ u32       │
+        # │ i64      ┆ u32       │
         # ╞══════════╪═══════════╡
         max_rank = choices.group_by("agent_id").agg(
             pl.col("rank").max().alias("max_rank")
@@ -378,7 +371,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬────────────────┐
         # │ agent_id ┆ current_rank  │
         # │ ---      ┆ ---            │
-        # │ u64      ┆ i64            │
+        # │ i64      ┆ i64            │
         # ╞══════════╪════════════════╡
         unresolved = pl.DataFrame(
             {
@@ -391,7 +384,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬──────────────────┬──────────────────┐
         # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  │
         # │ ---      ┆ ---              ┆ ---              │
-        # │ u64      ┆ i64              ┆ i64              │
+        # │ i64      ┆ i64              ┆ i64              │
         # ╞══════════╪══════════════════╪══════════════════╡
         assigned = pl.DataFrame(
             {
@@ -438,7 +431,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬──────────────────┬──────────────────┬────────┬────────┬──────┬──────────────┐
             # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  ┆ radius ┆ rank ┆ current_rank │
             # │ ---      ┆ ---              ┆ ---              ┆ ---    ┆ ---    ┆ ---  ┆ ---          │
-            # │ u64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
+            # │ i64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
             # ╞══════════╪══════════════════╪══════════════════╪════════╪════════╪══════╪══════════════╡
             candidate_pool = choices.join(unresolved, on="agent_id")
             candidate_pool = candidate_pool.filter(
@@ -469,7 +462,7 @@ class AntsParallel(AntsBase):
                 # ┌──────────┬────────────┬────────────┬──────────────┐
                 # │ agent_id ┆ dim_0      ┆ dim_1      ┆ current_rank │
                 # │ ---      ┆ ---        ┆ ---        ┆ ---          │
-                # │ u64      ┆ i64        ┆ i64        ┆ i64          │
+                # │ i64      ┆ i64        ┆ i64        ┆ i64          │
                 # ╞══════════╪════════════╪════════════╪══════════════╡
                 fallback = unresolved.join(origins, on="agent_id", how="left")
                 assigned = pl.concat(
@@ -491,7 +484,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬──────────────────┬──────────────────┬────────┬────────┬──────┬──────────────┐
             # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  ┆ radius ┆ rank ┆ current_rank │
             # │ ---      ┆ ---              ┆ ---              ┆ ---    ┆ ---    ┆ ---  ┆ ---          │
-            # │ u64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
+            # │ i64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
             # ╞══════════╪══════════════════╪══════════════════╪════════╪════════╪══════╪══════════════╡
             best_candidates = (
                 candidate_pool.sort(["agent_id", "rank"])
@@ -504,7 +497,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬──────────────┐
             # │ agent_id ┆ current_rank │
             # │ ---      ┆ ---          │
-            # │ u64      ┆ i64          │
+            # │ i64      ┆ i64          │
             # ╞══════════╪══════════════╡
             missing = unresolved.join(
                 best_candidates.select("agent_id"), on="agent_id", how="anti"
@@ -536,7 +529,7 @@ class AntsParallel(AntsBase):
 
             # Add a small random lottery to break ties deterministically for
             # each candidate set.
-            lottery = pl.Series("lottery", self.random.random(best_candidates.height))
+            lottery = pl.Series("lottery", self.rng.random(best_candidates.height))
             best_candidates = best_candidates.with_columns(lottery)
 
             # winners columns:
@@ -607,7 +600,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬───────────┐
             # │ agent_id ┆ next_rank │
             # │ ---      ┆ ---       │
-            # │ u64      ┆ i64       │
+            # │ i64      ┆ i64       │
             # ╞══════════╪═══════════╡
             loser_updates = (
                 losers.select(

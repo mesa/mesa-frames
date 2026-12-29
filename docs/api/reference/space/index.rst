@@ -11,8 +11,9 @@ Quick intro
 
 Currently we only support the ``Grid``. Typical usage:
 
-- Construct ``Grid(model, (width, height))`` and use ``place``/ ``move`` helpers to update agent positional columns.
-- Use neighbourhood queries to produce masks or index lists and then apply vectorised updates to selected rows.
+- Construct ``Grid(model, (width, height))`` and place or move agents on it. ``space.agents`` has their positions.
+- ``get_neighbors(radius, agents=...)`` returns a row for each pair of an agent and a neighbour. Join and group these to update the agents.
+- ``set_cells`` gives cells properties, such as an amount of sugar or a capacity.
 
 Minimal example
 ---------------
@@ -38,7 +39,7 @@ Minimal example
             self.space.place_to_empty(self.sets)
 
     m = M()
-    m.step()
+    m.run_for(1)
 
 
 API reference
@@ -69,6 +70,8 @@ API reference
             Grid.place_to_available
             Grid.move_to_empty
             Grid.move_to_available
+            Grid.swap_agents
+            Grid.remove_agents
 
         .. rubric:: Sampling & Queries
 
@@ -76,7 +79,10 @@ API reference
             :nosignatures:
             :toctree:
 
+            Grid.get_neighborhood
             Grid.get_neighbors
+            Grid.get_cells
+            Grid.set_cells
             Grid.get_directions
             Grid.get_distances
             Grid.sample_cells
@@ -97,7 +103,11 @@ API reference
             Grid.remaining_capacity
             Grid.agents
             Grid.model
-            Grid.random
+            Grid.rng
+            Grid.cells
+            Grid.empty_cells
+            Grid.available_cells
+            Grid.full_cells
 
     .. tab-item:: Full API
 

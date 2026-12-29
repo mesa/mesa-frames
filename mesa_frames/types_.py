@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime, time, timedelta
-from typing import TYPE_CHECKING, Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, Union
 
 import numpy as np
 import polars as pl
@@ -44,7 +44,7 @@ AgnosticMask = (
 )  # Any is a placeholder for any type if it's a single value
 AgentMaskLiteral = Literal["all", "active"]
 AgnosticAgentMask = Sequence[int] | int | AgentMaskLiteral | None
-AgnosticIds = int | Collection[int]
+AgnosticIds = int | np.integer | Collection[int] | ndarray
 
 ###----- Polars Types -----###
 PolarsIndex = pl.Series | pl.DataFrame
@@ -59,7 +59,9 @@ PolarsDataFrameInput = Union[
     PandasDataFrame,
 ]
 PolarsMask = pl.Expr | pl.Series | pl.DataFrame | AgnosticMask
-AgentPolarsMask = AgnosticAgentMask | pl.Expr | pl.Series | pl.DataFrame | Sequence[int]
+AgentPolarsMask = (
+    AgnosticAgentMask | pl.Expr | pl.Series | pl.DataFrame | Sequence[bool] | ndarray
+)
 PolarsIdsLike = AgnosticIds | pl.Series | pl.DataFrame
 PolarsGridCapacity = list[pl.Expr]
 # Had to define this because beartype has issues with polars._typing.IntoExpr
@@ -80,7 +82,6 @@ IntoExpr = (
 )
 
 ###----- Generic -----###
-# GeoDataFrame = gpd.GeoDataFrame | gpl.GeoDataFrame
 DataFrame = pl.DataFrame
 DataFrameInput = PolarsDataFrameInput
 Series = pl.Series
@@ -95,41 +96,6 @@ if IsEqual is not None:
 else:
     Infinity = float
 
-from typing_extensions import TypeAliasType
-
-# Common option types
-KeyBy = Literal["name", "index", "type"]
-
-# Selectors for choosing AgentSets at the registry level.
-# Use runtime-enforceable aliases while avoiding import cycles.
-# Strategy:
-# - At runtime, avoid importing agentset modules (which can create import
-#   cycles). Prefer lazy aliases via typing_extensions.TypeAliasType that take
-#   string targets. These allow runtime validators (for example beartype) to
-#   resolve names lazily instead of importing modules eagerly.
-
-AbstractAgentSetSelector = TypeAliasType(
-    "AbstractAgentSetSelector",
-    (
-        "mesa_frames.abstract.agentset.AbstractAgentSet | "
-        "type[mesa_frames.abstract.agentset.AbstractAgentSet] | "
-        "str | Collection["
-        "mesa_frames.abstract.agentset.AbstractAgentSet | "
-        "type[mesa_frames.abstract.agentset.AbstractAgentSet] | str] | None"
-    ),
-)
-
-AgentSetSelector = TypeAliasType(
-    "AgentSetSelector",
-    (
-        "mesa_frames.concrete.agentset.AgentSet | "
-        "type[mesa_frames.concrete.agentset.AgentSet] | "
-        "str | Collection["
-        "mesa_frames.concrete.agentset.AgentSet | "
-        "type[mesa_frames.concrete.agentset.AgentSet] | str] | None"
-    ),
-)
-
 __all__ = [
     # common
     "DataFrame",
@@ -141,10 +107,6 @@ __all__ = [
     "AgentMaskLiteral",
     "IdsLike",
     "ArrayLike",
-    "KeyBy",
-    # selectors
-    "AbstractAgentSetSelector",
-    "AgentSetSelector",
 ]
 
 ###----- Time ------###
@@ -154,7 +116,7 @@ TimeT = float | int
 
 NetworkCoordinate = int | DataFrame
 
-GridCoordinate = int | Sequence[int] | DataFrame
+GridCoordinate = int | Sequence[int] | ndarray | DataFrame
 
 DiscreteCoordinate = NetworkCoordinate | GridCoordinate
 ContinousCoordinate = float | Sequence[float] | DataFrame
@@ -163,9 +125,7 @@ SpaceCoordinate = DiscreteCoordinate | ContinousCoordinate
 
 
 NetworkCoordinates = NetworkCoordinate | Collection[NetworkCoordinate]
-GridCoordinates = (
-    GridCoordinate | Sequence[int | slice | Sequence[int]] | Collection[GridCoordinate]
-)
+GridCoordinates = GridCoordinate | Collection[GridCoordinate]
 
 DiscreteCoordinates = NetworkCoordinates | GridCoordinates
 ContinousCoordinates = (

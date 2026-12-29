@@ -1,3 +1,4 @@
+from copy import deepcopy
 from itertools import product
 
 import numpy as np
@@ -6,29 +7,35 @@ import pytest
 from polars.testing import assert_frame_equal
 
 from mesa_frames import Grid, Model
-from tests.test_agentset import (
-    ExampleAgentSet,
-    fix1_AgentSet,
-    fix2_AgentSet,
-)
+from tests.test_agentset import ExampleAgentSet
 
 
 def get_unique_ids(model: Model) -> pl.Series:
     # Collect unique_id across all concrete AgentSets in the registry
-    series_list = [aset["unique_id"].cast(pl.UInt64) for aset in model.sets]
+    series_list = [aset["unique_id"].cast(pl.Int64) for aset in model.sets]
     return pl.concat(series_list)
 
 
 class TestGrid:
     @pytest.fixture
-    def model(
-        self,
-        fix1_AgentSet: ExampleAgentSet,
-        fix2_AgentSet: ExampleAgentSet,
-    ) -> Model:
-        model = Model()
-        model.sets.add([fix1_AgentSet, fix2_AgentSet])
-        return model
+    def model(self) -> Model:
+        return Model()
+
+    @pytest.fixture(autouse=True)
+    def fix1_AgentSet(self, model: Model) -> ExampleAgentSet:
+        agents = ExampleAgentSet(model)
+        agents.add({"wealth": [1, 2, 3, 4], "age": [10, 20, 30, 40]})
+        model.sets.add(agents)
+        return agents
+
+    @pytest.fixture(autouse=True)
+    def fix2_AgentSet(
+        self, model: Model, fix1_AgentSet: ExampleAgentSet
+    ) -> ExampleAgentSet:
+        agents = ExampleAgentSet(model)
+        agents.add({"wealth": [11, 12, 13, 14], "age": [100, 200, 300, 400]})
+        model.sets.add(agents)
+        return agents
 
     @pytest.fixture
     def grid_moore(self, model: Model) -> Grid:
@@ -149,7 +156,7 @@ class TestGrid:
         assert dir.select(pl.col("dim_0")).to_series().to_list() == [1, -1]
         assert dir.select(pl.col("dim_1")).to_series().to_list() == [2, -1]
 
-        # Test with missing agents (raises ValueError)
+        # Test with agents that aren't placed (raises ValueError)
         with pytest.raises(ValueError):
             grid_moore.get_directions(agents0=fix1_AgentSet, agents1=fix2_AgentSet)
 
@@ -230,7 +237,7 @@ class TestGrid:
             [np.sqrt(5), np.sqrt(2)],
         )
 
-        # Test with missing agents (raises ValueError)
+        # Test with agents that aren't placed (raises ValueError)
         with pytest.raises(ValueError):
             grid_moore.get_distances(agents0=fix1_AgentSet, agents1=fix2_AgentSet)
 
@@ -306,120 +313,16 @@ class TestGrid:
             neighborhood.select(pl.col("dim_1_center")).to_series().to_list() == [1] * 8
         )
 
-        # Test with Sequence[int], pos=Sequence[GridCoordinate]
-        neighborhood = grid_moore.get_neighborhood(radius=[1, 2], pos=[[1, 1], [2, 2]])
-        neighborhood = neighborhood.sort(["dim_0_center", "dim_1_center", "radius"])
-        assert isinstance(neighborhood, pl.DataFrame)
-        assert neighborhood.shape == (8 + 6, 5)
-        assert (
-            neighborhood.select(pl.col("radius")).to_series().to_list()
-            == [1] * 11 + [2] * 3
-        )
-        assert (
-            neighborhood.select(pl.col("dim_0_center")).to_series().to_list()
-            == [1] * 8 + [2] * 6
-        )
-        assert (
-            neighborhood.select(pl.col("dim_1_center")).to_series().to_list()
-            == [1] * 8 + [2] * 6
-        )
-        neighborhood = neighborhood.sort(["dim_0", "dim_1"])
-        assert (
-            neighborhood.select(pl.col("dim_0")).to_series().to_list()
-            == [0] * 5 + [1] * 4 + [2] * 5
-        )
-        assert neighborhood.select(pl.col("dim_1")).to_series().to_list() == [
-            0,
-            0,
-            1,
-            2,
-            2,
-            0,
-            1,
-            2,
-            2,
-            0,
-            0,
-            1,
-            1,
-            2,
-        ]
+        # Test with a radius per position. The second one covers the whole grid
+        by_pos = grid_moore.get_neighborhood(radius=[1, 2], pos=[[1, 1], [2, 2]])
+        assert sorted(by_pos["dim_0_center"]) == [1] * 8 + [2] * 8
+
+        # With agents, it also says whose neighborhood it is
         unique_ids = get_unique_ids(grid_moore.model)
-        grid_moore.place_agents(unique_ids[[0, 1]], [[1, 1], [2, 2]])
-
-        # Test with agent=int, pos=GridCoordinate
-        neighborhood = grid_moore.get_neighborhood(radius=1, agents=unique_ids[0])
-        neighborhood = neighborhood.sort(["dim_0_center", "dim_1_center", "radius"])
-        assert isinstance(neighborhood, pl.DataFrame)
-        assert neighborhood.shape == (8, 5)
-        assert neighborhood.select(pl.col("dim_0")).to_series().to_list() == [
-            0,
-            0,
-            0,
-            1,
-            1,
-            2,
-            2,
-            2,
-        ]
-        assert neighborhood.select(pl.col("dim_1")).to_series().to_list() == [
-            0,
-            1,
-            2,
-            0,
-            2,
-            0,
-            1,
-            2,
-        ]
-        assert neighborhood.select(pl.col("radius")).to_series().to_list() == [1] * 8
-        assert (
-            neighborhood.select(pl.col("dim_0_center")).to_series().to_list() == [1] * 8
-        )
-        assert (
-            neighborhood.select(pl.col("dim_1_center")).to_series().to_list() == [1] * 8
-        )
-
-        # Test with agent=Sequence[int], pos=Sequence[GridCoordinate]
-        neighborhood = grid_moore.get_neighborhood(
-            radius=[1, 2], agents=unique_ids[[0, 1]]
-        )
-        neighborhood = neighborhood.sort(["dim_0_center", "dim_1_center", "radius"])
-        assert isinstance(neighborhood, pl.DataFrame)
-        assert neighborhood.shape == (8 + 6, 5)
-        assert (
-            neighborhood.select(pl.col("radius")).to_series().to_list()
-            == [1] * 11 + [2] * 3
-        )
-        assert (
-            neighborhood.select(pl.col("dim_0_center")).to_series().to_list()
-            == [1] * 8 + [2] * 6
-        )
-        assert (
-            neighborhood.select(pl.col("dim_1_center")).to_series().to_list()
-            == [1] * 8 + [2] * 6
-        )
-        neighborhood = neighborhood.sort(["dim_0", "dim_1"])
-        assert (
-            neighborhood.select(pl.col("dim_0")).to_series().to_list()
-            == [0] * 5 + [1] * 4 + [2] * 5
-        )
-        assert neighborhood.select(pl.col("dim_1")).to_series().to_list() == [
-            0,
-            0,
-            1,
-            2,
-            2,
-            0,
-            1,
-            2,
-            2,
-            0,
-            0,
-            1,
-            1,
-            2,
-        ]
+        grid_moore.move_agents(unique_ids[[0, 1]], [[1, 1], [2, 2]])
+        by_agent = grid_moore.get_neighborhood(radius=[1, 2], agents=unique_ids[[0, 1]])
+        assert_frame_equal(by_agent.drop("agent_id_center"), by_pos)
+        assert (by_agent["agent_id_center"] == by_agent["dim_0_center"]).all()
 
         # Test with include_center
         neighborhood = grid_moore.get_neighborhood(
@@ -641,7 +544,7 @@ class TestGrid:
         # Test with radius = int, pos=GridCoordinate
         neighbors = grid_moore.get_neighbors(radius=1, pos=[1, 1])
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {
                     "agent_id": unique_ids[[0, 1, 2, 3, 4, 5, 6, 7]],
@@ -655,7 +558,7 @@ class TestGrid:
         # Test with Sequence[int], pos=Sequence[GridCoordinate]
         neighbors = grid_moore.get_neighbors(radius=[1, 2], pos=[[1, 1], [2, 2]])
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {
                     "agent_id": unique_ids[[0, 1, 2, 3, 4, 5, 6, 7]],
@@ -669,7 +572,7 @@ class TestGrid:
         # Test with agent=int
         neighbors = grid_moore.get_neighbors(radius=1, agents=unique_ids[0])
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {"agent_id": unique_ids[[1, 3]], "dim_0": [0, 1], "dim_1": [1, 0]}
             ),
@@ -679,7 +582,7 @@ class TestGrid:
         # Test with agent=Sequence[int]
         neighbors = grid_moore.get_neighbors(radius=[1, 2], agents=unique_ids[[0, 7]])
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {
                     "agent_id": unique_ids[[0, 1, 2, 3, 4, 5, 6]],
@@ -693,7 +596,7 @@ class TestGrid:
         # Test with include_center
         neighbors = grid_moore.get_neighbors(radius=1, pos=[1, 1], include_center=True)
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {
                     "agent_id": unique_ids[[0, 1, 2, 3, 4, 5, 6, 7]],
@@ -711,7 +614,7 @@ class TestGrid:
         )
         neighbors = grid_moore_torus.get_neighbors(radius=1, pos=[0, 0])
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {
                     "agent_id": unique_ids[[0, 1, 2, 3, 4, 5, 6, 7]],
@@ -732,7 +635,7 @@ class TestGrid:
         )
         neighbors = grid_von_neumann.get_neighbors(radius=1, pos=[1, 1])
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {
                     "agent_id": unique_ids[[0, 1, 2, 3]],
@@ -751,7 +654,7 @@ class TestGrid:
         )
         neighbors = grid_hexagonal.get_neighbors(radius=[2, 3], pos=[[5, 4], [5, 5]])
         assert_frame_equal(
-            neighbors,
+            neighbors.select("agent_id", "dim_0", "dim_1").unique(),
             pl.DataFrame(
                 {
                     "agent_id": unique_ids[:8],
@@ -762,6 +665,25 @@ class TestGrid:
             check_row_order=False,
             check_column_order=False,
         )
+
+    @pytest.mark.parametrize("by", ["agents", "pos"])
+    def test_neighbors_say_whose_neighbor_they_are(self, model: Model, by: str):
+        grid = Grid(model, [5, 5])
+        coords = [[0, 0], [0, 1], [0, 1], [4, 4]]
+        grid.place_agents([1, 2, 3, 4], coords)
+        centers = {"agents": [1, 2, 4]} if by == "agents" else {"pos": [coords[0]]}
+        columns = ["agent_id_center" if by == "agents" else "dim_0_center", "agent_id"]
+        found = grid.get_neighbors(1, **centers).select(columns).rows()
+        # Agents 2 and 3 share a cell, which isn't a neighbor of itself
+        assert (
+            sorted(found)
+            == {
+                "agents": [(1, 2), (1, 3), (2, 1)],
+                "pos": [(0, 2), (0, 3)],
+            }[by]
+        )
+        found = grid.get_neighbors(0, agents=[2], include_center=True)
+        assert sorted(found["agent_id"]) == [2, 3]
 
     def test_is_available(self, grid_moore: Grid):
         # Test with GridCoordinate
@@ -807,7 +729,7 @@ class TestGrid:
     ):
         # Test with IdsLike
         unique_ids = get_unique_ids(grid_moore.model)
-        space = grid_moore.move_agents(agents=unique_ids[1], pos=[1, 1], inplace=False)
+        space = deepcopy(grid_moore).move_agents(agents=unique_ids[1], pos=[1, 1])
         assert space.remaining_capacity == (2 * 3 * 3 - 2)
         assert_frame_equal(
             space.agents,
@@ -819,10 +741,9 @@ class TestGrid:
 
         # Test with AgentSet
         with pytest.warns(RuntimeWarning):
-            space = grid_moore.move_agents(
+            space = deepcopy(grid_moore).move_agents(
                 agents=fix2_AgentSet,
                 pos=[[0, 2], [1, 0], [2, 0], [0, 1]],
-                inplace=False,
             )
         assert space.remaining_capacity == (2 * 3 * 3 - 6)
         assert_frame_equal(
@@ -839,10 +760,9 @@ class TestGrid:
 
         # Test with Collection[AgentSet]
         with pytest.warns(RuntimeWarning):
-            space = grid_moore.move_agents(
+            space = deepcopy(grid_moore).move_agents(
                 agents=[fix1_AgentSet, fix2_AgentSet],
                 pos=[[0, 2], [1, 2], [2, 2], [0, 1], [1, 1], [2, 1], [0, 0], [1, 0]],
-                inplace=False,
             )
         assert space.remaining_capacity == (2 * 3 * 3 - 8)
         assert_frame_equal(
@@ -859,8 +779,8 @@ class TestGrid:
 
         # Raises ValueError if len(agents) != len(pos)
         with pytest.raises(ValueError):
-            space = grid_moore.move_agents(
-                agents=unique_ids[[0, 1]], pos=[[0, 0], [1, 1], [2, 2]], inplace=False
+            space = deepcopy(grid_moore).move_agents(
+                agents=unique_ids[[0, 1]], pos=[[0, 0], [1, 1], [2, 2]]
             )
 
         # Test with AgentSetRegistry, pos=DataFrame
@@ -872,10 +792,9 @@ class TestGrid:
         )
 
         with pytest.warns(RuntimeWarning):
-            space = grid_moore.move_agents(
+            space = deepcopy(grid_moore).move_agents(
                 agents=grid_moore.model.sets,
                 pos=pos,
-                inplace=False,
             )
         assert space.remaining_capacity == (2 * 3 * 3 - 8)
         assert_frame_equal(
@@ -892,7 +811,7 @@ class TestGrid:
 
         # Test with agents=int, pos=DataFrame
         pos = pl.DataFrame({"dim_0": [0], "dim_1": [2]})
-        space = grid_moore.move_agents(agents=unique_ids[1], pos=pos, inplace=False)
+        space = deepcopy(grid_moore).move_agents(agents=unique_ids[1], pos=pos)
         assert space.remaining_capacity == (2 * 3 * 3 - 2)
         assert_frame_equal(
             space.agents,
@@ -909,7 +828,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             available_cells = grid_moore.available_cells
-            space = grid_moore.move_to_available(unique_ids[0], inplace=False)
+            space = deepcopy(grid_moore).move_to_available(unique_ids[0])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -927,7 +846,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             available_cells = grid_moore.available_cells
-            space = grid_moore.move_to_available(unique_ids[[0, 1]], inplace=False)
+            space = deepcopy(grid_moore).move_to_available(unique_ids[[0, 1]])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -948,7 +867,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             available_cells = grid_moore.available_cells
-            space = grid_moore.move_to_available(grid_moore.model.sets, inplace=False)
+            space = deepcopy(grid_moore).move_to_available(grid_moore.model.sets)
             if last is not None and not different:
                 if (space.agents.select(pl.col("dim_0")).to_numpy() != last).any():
                     different = True
@@ -969,7 +888,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             empty_cells = grid_moore.empty_cells
-            space = grid_moore.move_to_empty(unique_ids[0], inplace=False)
+            space = deepcopy(grid_moore).move_to_empty(unique_ids[0])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -987,7 +906,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             empty_cells = grid_moore.empty_cells
-            space = grid_moore.move_to_empty(unique_ids[[0, 1]], inplace=False)
+            space = deepcopy(grid_moore).move_to_empty(unique_ids[[0, 1]])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -1008,7 +927,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             empty_cells = grid_moore.empty_cells
-            space = grid_moore.move_to_empty(grid_moore.model.sets, inplace=False)
+            space = deepcopy(grid_moore).move_to_empty(grid_moore.model.sets[0])
             if last is not None and not different:
                 if (space.agents.select(pl.col("dim_0")).to_numpy() != last).any():
                     different = True
@@ -1047,8 +966,8 @@ class TestGrid:
         # Test with IdsLike
         unique_ids = get_unique_ids(grid_moore.model)
         with pytest.warns(RuntimeWarning):
-            space = grid_moore.place_agents(
-                agents=unique_ids[[1, 2]], pos=[[1, 1], [2, 2]], inplace=False
+            space = deepcopy(grid_moore).place_agents(
+                agents=unique_ids[[1, 2]], pos=[[1, 1], [2, 2]]
             )
         assert space.remaining_capacity == (2 * 3 * 3 - 3)
         assert len(space.agents) == 3
@@ -1067,17 +986,15 @@ class TestGrid:
 
         # Test with agents not in the model
         with pytest.raises(ValueError):
-            space = grid_moore.place_agents(
+            space = deepcopy(grid_moore).place_agents(
                 agents=[0, 1],
                 pos=[[0, 0], [1, 0]],
-                inplace=False,
             )
 
         # Test with AgentSet
-        space = grid_moore.place_agents(
+        space = deepcopy(grid_moore).place_agents(
             agents=fix2_AgentSet,
             pos=[[0, 2], [1, 0], [2, 0], [0, 1]],
-            inplace=False,
         )
         unique_ids = get_unique_ids(space.model)
         assert space.remaining_capacity == (2 * 3 * 3 - 6)
@@ -1119,10 +1036,9 @@ class TestGrid:
 
         # Test with Collection[AgentSet]
         with pytest.warns(RuntimeWarning):
-            space = grid_moore.place_agents(
+            space = deepcopy(grid_moore).place_agents(
                 agents=[fix1_AgentSet, fix2_AgentSet],
                 pos=[[0, 2], [1, 2], [2, 2], [0, 1], [1, 1], [2, 1], [0, 0], [1, 0]],
-                inplace=False,
             )
         unique_ids = get_unique_ids(space.model)
         assert space.remaining_capacity == (2 * 3 * 3 - 8)
@@ -1175,10 +1091,9 @@ class TestGrid:
             }
         )
         with pytest.warns(RuntimeWarning):
-            space = grid_moore.place_agents(
+            space = deepcopy(grid_moore).place_agents(
                 agents=grid_moore.model.sets,
                 pos=pos,
-                inplace=False,
             )
         assert space.remaining_capacity == (2 * 3 * 3 - 8)
         assert_frame_equal(
@@ -1225,9 +1140,7 @@ class TestGrid:
         # Test with agents=unique_id, pos=DataFrame
         pos = pl.DataFrame({"dim_0": [0], "dim_1": [2]})
         with pytest.warns(RuntimeWarning):
-            space = grid_moore.place_agents(
-                agents=unique_ids[1], pos=pos, inplace=False
-            )
+            space = deepcopy(grid_moore).place_agents(agents=unique_ids[1], pos=pos)
         assert space.remaining_capacity == (2 * 3 * 3 - 2)
         assert_frame_equal(
             space.agents,
@@ -1244,7 +1157,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             available_cells = grid_moore.available_cells
-            space = grid_moore.place_to_available(unique_ids[0], inplace=False)
+            space = deepcopy(grid_moore).place_to_available(unique_ids[0])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -1262,7 +1175,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             available_cells = grid_moore.available_cells
-            space = grid_moore.place_to_available(unique_ids[[0, 1]], inplace=False)
+            space = deepcopy(grid_moore).place_to_available(unique_ids[[0, 1]])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -1283,7 +1196,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             available_cells = grid_moore.available_cells
-            space = grid_moore.place_to_available(grid_moore.model.sets, inplace=False)
+            space = deepcopy(grid_moore).place_to_available(grid_moore.model.sets)
             if last is not None and not different:
                 if (space.agents.select(pl.col("dim_0")).to_numpy() != last).any():
                     different = True
@@ -1304,7 +1217,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             empty_cells = grid_moore.empty_cells
-            space = grid_moore.place_to_empty(unique_ids[0], inplace=False)
+            space = deepcopy(grid_moore).place_to_empty(unique_ids[0])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -1322,7 +1235,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             empty_cells = grid_moore.empty_cells
-            space = grid_moore.place_to_empty(unique_ids[[0, 1]], inplace=False)
+            space = deepcopy(grid_moore).place_to_empty(unique_ids[[0, 1]])
             if last is not None and not different:
                 if (
                     space.agents.select(pl.col("dim_0", "dim_1")).to_numpy() != last
@@ -1343,7 +1256,7 @@ class TestGrid:
         different = False
         for _ in range(10):
             empty_cells = grid_moore.empty_cells
-            space = grid_moore.place_to_empty(grid_moore.model.sets, inplace=False)
+            space = deepcopy(grid_moore).place_to_empty(grid_moore.model.sets[0])
             if last is not None and not different:
                 if (space.agents.select(pl.col("dim_0")).to_numpy() != last).any():
                     different = True
@@ -1401,7 +1314,7 @@ class TestGrid:
         )
         capacity = grid_moore.remaining_capacity
         # Test with IdsLike
-        space = grid_moore.remove_agents(unique_ids[[1, 2]], inplace=False)
+        space = deepcopy(grid_moore).remove_agents(unique_ids[[1, 2]])
         assert space.agents.shape == (6, 3)
         assert space.remaining_capacity == capacity + 2
         assert (
@@ -1418,11 +1331,11 @@ class TestGrid:
             ].to_list()
         )
         assert [
-            x for id in space.model.sets.index.values() for x in id.to_list()
+            x for id in [s.index for s in space.model.sets] for x in id.to_list()
         ] == unique_ids[:8].to_list()
 
         # Test with AgentSet
-        space = grid_moore.remove_agents(fix1_AgentSet, inplace=False)
+        space = deepcopy(grid_moore).remove_agents(fix1_AgentSet)
         assert space.agents.shape == (4, 3)
         assert space.remaining_capacity == capacity + 4
         assert (
@@ -1437,22 +1350,22 @@ class TestGrid:
             ].to_list()
         )
         assert [
-            x for id in space.model.sets.index.values() for x in id.to_list()
+            x for id in [s.index for s in space.model.sets] for x in id.to_list()
         ] == unique_ids[:8].to_list()
 
         # Test with Collection[AgentSet]
-        space = grid_moore.remove_agents([fix1_AgentSet, fix2_AgentSet], inplace=False)
+        space = deepcopy(grid_moore).remove_agents([fix1_AgentSet, fix2_AgentSet])
         assert [
-            x for id in space.model.sets.index.values() for x in id.to_list()
+            x for id in [s.index for s in space.model.sets] for x in id.to_list()
         ] == unique_ids[:8].to_list()
         assert space.agents.is_empty()
         assert space.remaining_capacity == capacity + 8
         # Test with AgentSetRegistry
-        space = grid_moore.remove_agents(grid_moore.model.sets, inplace=False)
+        space = deepcopy(grid_moore).remove_agents(grid_moore.model.sets)
         assert space.remaining_capacity == capacity + 8
         assert space.agents.is_empty()
         assert [
-            x for id in space.model.sets.index.values() for x in id.to_list()
+            x for id in [s.index for s in space.model.sets] for x in id.to_list()
         ] == unique_ids[:8].to_list()
 
     def test_sample_cells(self, grid_moore: Grid):
@@ -1466,7 +1379,6 @@ class TestGrid:
             assert isinstance(result, pl.DataFrame)
             assert result.columns == ["dim_0", "dim_1"]
             counts = result.group_by("dim_0", "dim_1").agg(pl.len())
-            assert (counts.select(pl.col("len")) <= 2).to_series().all()
             if not replacement and (counts.select(pl.col("len")) > 1).to_series().any():
                 replacement = True
             if same and last is not None:
@@ -1476,9 +1388,8 @@ class TestGrid:
             last = result.to_numpy()
         assert replacement and not same
 
-        # Test with too many samples
-        with pytest.raises(AssertionError):
-            grid_moore.sample_cells(100)
+        # Capacity doesn't matter for any cell
+        assert len(grid_moore.sample_cells(100)) == 100
 
         # Test with 'empty' cell_type
         result = grid_moore.sample_cells(14, cell_type="empty")
@@ -1498,7 +1409,7 @@ class TestGrid:
         ).any(), "Found (1, 1) in the result"
 
         # 14 should be the max number of empty cells
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid_moore.sample_cells(15, cell_type="empty")
 
         # Test with 'available' cell_type
@@ -1509,7 +1420,7 @@ class TestGrid:
         counts = result.group_by("dim_0", "dim_1").agg(pl.len())
 
         # 16 should be the max number of available cells
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid_moore.sample_cells(17, cell_type="available")
 
         # Test with 'full' cell_type and no replacement
@@ -1529,7 +1440,7 @@ class TestGrid:
             )
         ).all()
         # 2 should be the max number of full cells
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid_moore.sample_cells(3, cell_type="full", with_replacement=False)
 
     def test_set_cells(self, model: Model):
@@ -1578,7 +1489,7 @@ class TestGrid:
         # Add 2 agents to a cell, then set the cell capacity to 1
         unique_ids = get_unique_ids(grid_moore.model)
         grid_moore.place_agents(unique_ids[[1, 2]], [[0, 0], [0, 0]])
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid_moore.set_cells([0, 0], properties={"capacity": 1})
 
     def test_swap_agents(
@@ -1593,9 +1504,7 @@ class TestGrid:
             [[0, 0], [0, 1], [1, 0], [1, 1], [1, 2], [2, 0], [2, 1], [2, 2]],
         )
         # Test with IdsLike
-        space = grid_moore.swap_agents(
-            unique_ids[[0, 1]], unique_ids[[2, 3]], inplace=False
-        )
+        space = deepcopy(grid_moore).swap_agents(unique_ids[[0, 1]], unique_ids[[2, 3]])
         assert (
             space.agents.filter(pl.col("agent_id") == unique_ids[0]).row(0)[1:]
             == grid_moore.agents.filter(pl.col("agent_id") == unique_ids[2]).row(0)[1:]
@@ -1613,7 +1522,7 @@ class TestGrid:
             == grid_moore.agents.filter(pl.col("agent_id") == unique_ids[1]).row(0)[1:]
         )
         # Test with AgentSets
-        space = grid_moore.swap_agents(fix1_AgentSet, fix2_AgentSet, inplace=False)
+        space = deepcopy(grid_moore).swap_agents(fix1_AgentSet, fix2_AgentSet)
         assert (
             space.agents.filter(pl.col("agent_id") == unique_ids[0]).row(0)[1:]
             == grid_moore.agents.filter(pl.col("agent_id") == unique_ids[4]).row(0)[1:]
@@ -1736,10 +1645,6 @@ class TestGrid:
             check_dtypes=False,
         )
 
-    def test_dimensions(self, grid_moore: Grid):
-        assert isinstance(grid_moore.dimensions, list)
-        assert len(grid_moore.dimensions) == 2
-
     def test_empty_cells(self, grid_moore: Grid):
         result = grid_moore.empty_cells
         assert len(result) == 7
@@ -1766,30 +1671,16 @@ class TestGrid:
     def test_model(self, grid_moore: Grid, model: Model):
         assert grid_moore.model == model
 
-    def test_neighborhood_type(
-        self,
-        grid_moore: Grid,
-        grid_von_neumann: Grid,
-        grid_hexagonal: Grid,
-    ):
-        assert grid_moore.neighborhood_type == "moore"
-        assert grid_von_neumann.neighborhood_type == "von_neumann"
-        assert grid_hexagonal.neighborhood_type == "hexagonal"
-
-    def test_random(self, grid_moore: Grid):
-        assert grid_moore.random == grid_moore.model.random
+    def test_rng(self, grid_moore: Grid):
+        assert grid_moore.rng is grid_moore.model.rng
 
     def test_remaining_capacity(self, grid_moore: Grid):
         assert grid_moore.remaining_capacity == (3 * 3 * 2 - 2)
 
-    def test_torus(self, model: Model, grid_moore: Grid):
-        assert not grid_moore.torus
-
-        grid_2 = Grid(model, [3, 3], torus=True)
-        assert grid_2.torus
-
     @pytest.mark.parametrize("torus", [False, True])
-    @pytest.mark.parametrize("neighborhood", ["moore", "von_neumann", "hexagonal"])
+    @pytest.mark.parametrize(
+        "neighborhood", ["moore", "von_neumann", "cross", "hexagonal"]
+    )
     def test_neighborhood_matches_reference(
         self, model: Model, neighborhood: str, torus: bool
     ):
@@ -1800,9 +1691,11 @@ class TestGrid:
         def distance(a: int, b: int) -> int | None:
             if neighborhood == "hexagonal":
                 return max(abs(a), abs(b), abs(a + b))
-            if a and b and (neighborhood == "von_neumann" or abs(a) != abs(b)):
+            if neighborhood == "moore":
+                return max(abs(a), abs(b))
+            if neighborhood == "cross" and a and b:
                 return None  # only straight lines
-            return max(abs(a), abs(b))
+            return abs(a) + abs(b)
 
         def reference(x: int, y: int, radius: int) -> list[tuple[int, ...]]:
             cells = {}
@@ -1889,3 +1782,170 @@ class TestGrid:
         getattr(grid, f"move_to_{cell_type}")(model.sets)
         assert len(grid.agents) == 8
         assert len(grid.random_pos(3)) == 3
+
+    def test_three_dimensions(self, model: Model):
+        for neighborhood, size in {
+            "moore": 124,
+            "von_neumann": 24,
+            "cross": 12,
+        }.items():
+            grid = Grid(model, [5, 5, 5], neighborhood_type=neighborhood)
+            assert len(grid.get_neighborhood(2, pos=[[2, 2, 2]])) == size
+        with pytest.raises(ValueError):
+            Grid(model, [5, 5, 5], neighborhood_type="hexagonal")
+
+    def test_shortest_way_on_torus(self, model: Model):
+        grid = Grid(model, [10, 5], torus=True)
+        way = {"pos0": [[0, 0], [9, 4], [1, 1]], "pos1": [[9, 4], [0, 0], [3, 3]]}
+        assert grid.get_directions(**way).rows() == [(-1, -1), (1, 1), (2, 2)]
+        assert grid.get_distances(**way)["distance"].round(2).to_list() == [
+            1.41,
+            1.41,
+            2.83,
+        ]
+
+    @pytest.mark.parametrize("seed", range(5))
+    def test_empty_cells_get_one_agent(self, seed: int):
+        model = Model(rng=seed)
+        agents = ExampleAgentSet(model)
+        agents.add({"wealth": [0] * 9})
+        model.sets.add(agents)
+        grid = Grid(model, [3, 3], capacity=2)
+        grid.place_to_empty(agents)
+        assert grid.empty_cells.is_empty()
+        with pytest.raises(ValueError):
+            grid.move_to_empty([1])
+
+    def test_random_pos_includes_full_cells(self, model: Model):
+        grid = Grid(model, [2, 1], capacity=1)
+        grid.place_agents([1], [0, 0])
+        assert grid.random_pos(50)["dim_0"].n_unique() == 2
+
+    def test_capacity_of_one_cell(self, model: Model):
+        grid = Grid(model, [2, 2])
+        grid.set_cells([0, 0], {"capacity": 1})
+        grid.place_agents([1], [0, 0])
+        assert grid.is_full([[0, 0], [0, 1]])["full"].to_list() == [True, False]
+        with pytest.raises(ValueError, match="Not enough capacity"):
+            grid.place_agents([2], [0, 0])
+        assert Grid(model, [2, 2], capacity=0).available_cells.is_empty()
+
+    def test_cells_on_torus_wrap(self, model: Model):
+        grid = Grid(model, [3, 3], torus=True)
+        grid.place_agents([1], [2, 0])
+        assert grid.is_empty([[-1, 0], [0, 0]])["empty"].to_list() == [False, True]
+        grid.set_cells([-1, 0], {"sugar": 5})
+        assert grid.cells.select("dim_0", "dim_1", "sugar").rows() == [(2, 0, 5)]
+
+    def test_set_cells_refuses_wrong_cells(self, model: Model):
+        grid = Grid(model, [3, 3])
+        for cells in ([[0, 3]], [[1, 1], [1, 1]]):
+            with pytest.raises(ValueError):
+                grid.set_cells(cells, {"sugar": 1})
+        assert not hasattr(grid, "sugar")
+
+    def test_set_cells_from_cells(self, model: Model):
+        """Update a property for all cells, also if there are several agents in one."""
+        grid = Grid(model, [3, 3], capacity=2)
+        ids = get_unique_ids(model)
+        grid.place_agents(ids[:3], [[0, 0], [0, 0], [1, 1]])
+        grid.set_cells([[0, 0], [1, 1]], {"sugar_right": [1, 2]})
+        for _ in range(2):
+            grid.cells = grid.cells.with_columns(pl.col("sugar_right") + 1)
+        grid.move_agents(ids[2:3], [2, 2])
+        assert grid.cells.select(pl.exclude("capacity")).rows() == [
+            (0, 0, 3, ids[0]),
+            (0, 0, 3, ids[1]),
+            (1, 1, 4, None),
+        ]
+
+    def test_set_cells_to_none(self, model: Model):
+        grid = Grid(model, [3, 3], capacity=2)
+        grid.set_cells([[0, 0], [1, 1]], {"capacity": 0, "sugar": 1})
+        grid.set_cells([0, 0], {"capacity": None, "sugar": None})
+        assert grid.cells.sort("dim_0").rows() == [
+            (0, 0, None, None, None),
+            (1, 1, 0, 1, None),
+        ]
+        assert grid.remaining_capacity == 16
+
+    def test_failed_set_cells_changes_nothing(self, model: Model):
+        grid = Grid(model, [3, 3], capacity=2)
+        grid.set_cells([[0, 0], [1, 1]], {"sugar": 1})
+        before = grid.cells
+        with pytest.raises(TypeError, match="sugar"):
+            grid.set_cells([0, 0], {"capacity": 0, "sugar": "much"})
+        with pytest.raises(ValueError):
+            grid.set_cells([0, 0], {"capacity": float("nan")})
+        assert_frame_equal(grid.cells, before)
+        assert grid.remaining_capacity == 18
+
+    def test_get_cells_without_properties(self, model: Model):
+        grid = Grid(model, [3, 3])
+        grid.place_agents(1, [0, 0])
+        assert grid.get_cells([[0, 0], [1, 1]])["agent_id"].to_list() == [1, None]
+
+    @pytest.mark.parametrize(
+        "pos",
+        [
+            np.array([[0.7, 1.9]]),
+            np.array([[None, 1]]),
+            np.array([[0, 1, 2]]),
+            np.array(["a", "b"]),
+            pl.DataFrame({"dim_0": [0.5], "dim_1": [1.0]}),
+            pl.DataFrame({"dim_0": [None], "dim_1": [1]}),
+        ],
+    )
+    def test_invalid_positions(self, pos):
+        model = Model()
+        model.sets.add(ExampleAgentSet(model))
+        model.sets[0].add({"wealth": [1, 1], "age": [1, 1]})
+        grid = Grid(model, [3, 3], capacity=1)
+        grid.place_agents([1, 2], [[0, 0], [1, 1]])
+        with pytest.raises(ValueError, match="[Pp]ositions|coordinates"):
+            grid.move_agents(1, pos)
+        with pytest.raises(ValueError, match="capacity"):
+            grid.move_agents(2, [0, 0])
+
+    @pytest.mark.parametrize("dtype", [pl.UInt64, pl.Int8, pl.Float64])
+    def test_positions_of_other_types(self, model: Model, dtype):
+        grid = Grid(model, [100, 100], torus=True)
+        near = pl.DataFrame(
+            {"dim_0": [3], "dim_1": [3]}, schema_overrides={"dim_0": dtype}
+        )
+        far = pl.DataFrame({"dim_0": [99], "dim_1": [1]}).cast(dtype)
+        assert grid.get_directions(near, far).rows() == [(-4, -2)]
+        grid.place_agents(1, far)
+        assert set(grid.agents.dtypes) == {pl.Int64}
+        grid.place_agents(np.array([2, 3]), np.array([[0, 1], [2, 3]]))
+        assert grid.agents.sort("agent_id").rows() == [(1, 99, 1), (2, 0, 1), (3, 2, 3)]
+        grid.move_agents([], [])
+        assert len(grid.agents) == 3
+
+    def test_radius_per_agent(self, model: Model):
+        grid = Grid(model, [9, 9])
+        cells = grid.get_neighborhood([2, 0, 1], pos=[[4, 4], [1, 1], [4, 5]])
+        for column, size in ((4, 24), (5, 8)):
+            assert len(cells.filter(dim_1_center=column)) == size
+        assert len(cells) == 32
+        with pytest.raises(TypeError, match="whole number"):
+            grid.get_neighborhood(pl.Series([1.9]), pos=[4, 4])
+
+    def test_hexagonal_directions(self, model: Model):
+        grid = Grid(model, [9, 9], neighborhood_type="hexagonal", torus=True)
+        with pytest.raises(NotImplementedError):
+            grid.get_directions([0, 0], [4, 4])
+
+    def test_ways_to_write_agents(self, model: Model):
+        grid = Grid(model, [3, 3])
+        grid.place_agents(np.int64(1), [0, 0])
+        grid.place_agents(model.sets[0].df[1:3], [[1, 1], [2, 2]])
+        assert grid.agents["agent_id"].sort().to_list() == [1, 2, 3]
+        with pytest.raises(TypeError):
+            grid.remove_agents([True, False])
+        with pytest.raises(ValueError, match="missing"):
+            grid.place_agents(pl.Series([4, None]), [[0, 1], [0, 2]])
+
+    def test_negative_capacity(self, model: Model):
+        with pytest.raises(ValueError):
+            Grid(model, [3, 3], capacity=-1)

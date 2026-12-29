@@ -1,929 +1,184 @@
-from mesa_frames.concrete.datacollector import DataCollector
-from mesa_frames import Model, AgentSet, AgentSetRegistry
-import pytest
+from pathlib import Path
+
+import numpy as np
 import polars as pl
-import beartype
-import tempfile
-import os
-import time
+import pytest
+
+from mesa_frames import AgentSet, DataCollector, Model
 
 
-def custom_trigger(model):
-    return model._steps % 2 == 0
-
-
-class ExampleAgentSet1(AgentSet):
-    def __init__(self, model: Model):
-        super().__init__(model)
-        self["wealth"] = pl.Series("wealth", [1, 2, 3, 4])
-        self["age"] = pl.Series("age", [10, 20, 30, 40])
-
-    def add_wealth(self, amount: int) -> None:
-        self["wealth"] += amount
-
+class Animals(AgentSet):
     def step(self) -> None:
-        self.add_wealth(1)
-
-
-class ExampleAgentSet2(AgentSet):
-    def __init__(self, model: Model):
-        super().__init__(model)
-        self["wealth"] = pl.Series("wealth", [10, 20, 30, 40])
-        self["age"] = pl.Series("age", [11, 22, 33, 44])
-
-    def add_wealth(self, amount: int) -> None:
-        self["wealth"] += amount
-
-    def step(self) -> None:
-        self.add_wealth(2)
-
-
-class ExampleAgentSet3(AgentSet):
-    def __init__(self, model: Model):
-        super().__init__(model)
-        self["age"] = pl.Series("age", [1, 2, 3, 4])
-        self["wealth"] = pl.Series("wealth", [1, 2, 3, 4])
-
-    def age_agents(self, amount: int) -> None:
-        self["age"] += amount
-
-    def step(self) -> None:
-        self.age_agents(1)
-
-
-class ExampleModel(Model):
-    def __init__(self, sets: AgentSetRegistry):
-        super().__init__()
-        self.sets = sets
-
-    def step(self):
-        self.sets.do("step")
-
-    def run_model(self, n):
-        for _ in range(n):
-            self.step()
-
-    def run_model_with_collect(self, n):
-        for _ in range(n):
-            self.step()
-            self.dc.collect()
-
-    def run_model_with_conditional_collect(self, n):
-        for _ in range(n):
-            self.step()
-            self.dc.conditional_collect()
-
-
-class ExampleModelWithMultipleCollects(Model):
-    def __init__(self, agents: AgentSetRegistry):
-        super().__init__()
-        self.sets = agents
-
-    def step(self):
-        self.dc.conditional_collect()
-        self.sets.do("step")
-        self.dc.conditional_collect()
-
-    def run_model_with_conditional_collect_multiple_batch(self, n):
-        for _ in range(n):
-            self.step()
-
-
-@pytest.fixture(scope="session")
-def postgres_uri():
-    return os.getenv("POSTGRES_URI", "postgresql://user:password@localhost:5432/testdb")
+        self["energy"] += 1
 
 
 @pytest.fixture
-def fix1_AgentSet() -> ExampleAgentSet1:
-    return ExampleAgentSet1(Model())
+def model() -> Model:
+    """A model with 3 wolves and 2 sheep. Only the sheep have wool."""
+    model = Model(rng=42)
+    wolves, sheep = Animals(model, "wolves"), Animals(model, "sheep")
+    wolves.add({"energy": [1, 2, 3]})
+    sheep.add({"energy": [10, 20], "wool": [0.5, 1.5]})
+    model.sets.add([wolves, sheep])
+    return model
 
 
-@pytest.fixture
-def fix2_AgentSet() -> ExampleAgentSet2:
-    return ExampleAgentSet2(Model())
+def run_and_collect(model: Model, collector: DataCollector, steps: int) -> None:
+    for _ in range(steps):
+        model.run_for(1)
+        collector.collect()
 
 
-@pytest.fixture
-def fix3_AgentSet() -> ExampleAgentSet3:
-    return ExampleAgentSet3(Model())
+REPORTERS = {
+    "model_reporters": {"n": lambda m: len(m.sets["wolves"])},
+    "agent_reporters": {"energy": "energy", "wool": "wool"},
+}
 
 
-@pytest.fixture
-def fix_AgentSetRegistry(
-    fix1_AgentSet: ExampleAgentSet1,
-    fix2_AgentSet: ExampleAgentSet2,
-    fix3_AgentSet: ExampleAgentSet3,
-) -> AgentSetRegistry:
-    model = Model()
-    agents = AgentSetRegistry(model)
-    agents.add([fix1_AgentSet, fix2_AgentSet, fix3_AgentSet])
-    return agents
-
-
-@pytest.fixture
-def fix1_model(fix_AgentSetRegistry: AgentSetRegistry) -> ExampleModel:
-    return ExampleModel(fix_AgentSetRegistry)
-
-
-@pytest.fixture
-def fix2_model(fix_AgentSetRegistry: AgentSetRegistry) -> ExampleModel:
-    return ExampleModelWithMultipleCollects(fix_AgentSetRegistry)
-
-
-class TestDataCollector:
-    def test__init__(self, fix1_model, postgres_uri):
-        model = fix1_model
-        with pytest.raises(
-            beartype.roar.BeartypeCallHintParamViolation,
-            match="not instance of .*Callable",
-        ):
-            model.test_dc = DataCollector(
-                model=model, model_reporters={"total_agents": "sum"}
-            )
-        with pytest.raises(
-            ValueError,
-            match="Please define a storage_uri to if to be stored not in memory",
-        ):
-            model.test_dc = DataCollector(model=model, storage="S3-csv")
-
-        with pytest.raises(
-            ValueError,
-            match="Please define a storage_uri to if to be stored not in memory",
-        ):
-            model.test_dc = DataCollector(model=model, storage="postgresql")
-
-    def test_collect(self, fix1_model):
-        model = fix1_model
-
-        model.dc = DataCollector(
-            model=model,
-            model_reporters={
-                "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets
-                )
-            },
-            agent_reporters={
-                "wealth": lambda sets: sets[0]["wealth"],
-                "age": "age",
-            },
-        )
-
-        model.dc.collect()
-        collected_data = model.dc.data
-
-        # test collected_model_data
-        assert collected_data["model"].shape == (1, 4)
-        assert set(collected_data["model"].columns) == {
-            "step",
-            "seed",
-            "batch",
-            "total_agents",
-        }
-        assert collected_data["model"]["step"].to_list() == [0]
-        assert collected_data["model"]["total_agents"].to_list() == [12]
-        with pytest.raises(pl.exceptions.ColumnNotFoundError, match="max_wealth"):
-            collected_data["model"]["max_wealth"]
-
-        assert collected_data["agent"].shape == (4, 7)
-        assert set(collected_data["agent"].columns) == {
-            "wealth",
-            "age_ExampleAgentSet1",
-            "age_ExampleAgentSet2",
-            "age_ExampleAgentSet3",
-            "step",
-            "seed",
-            "batch",
-        }
-        assert collected_data["agent"]["wealth"].to_list() == [1, 2, 3, 4]
-        assert collected_data["agent"]["age_ExampleAgentSet1"].to_list() == [
-            10,
-            20,
-            30,
-            40,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet2"].to_list() == [
-            11,
-            22,
-            33,
-            44,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet3"].to_list() == [1, 2, 3, 4]
-        assert collected_data["agent"]["step"].to_list() == [0, 0, 0, 0]
-        with pytest.raises(pl.exceptions.ColumnNotFoundError, match="max_wealth"):
-            collected_data["agent"]["max_wealth"]
-
-    def test_collect_step(self, fix1_model):
-        model = fix1_model
-        model.dc = DataCollector(
-            model=model,
-            model_reporters={
-                "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets
-                )
-            },
-            agent_reporters={
-                "wealth": lambda sets: sets[0]["wealth"],
-                "age": "age",
-            },
-        )
-        model.run_model(5)
-
-        model.dc.collect()
-        collected_data = model.dc.data
-
-        assert collected_data["model"].shape == (1, 4)
-        assert set(collected_data["model"].columns) == {
-            "step",
-            "seed",
-            "batch",
-            "total_agents",
-        }
-        assert collected_data["model"]["step"].to_list() == [5]
-        assert collected_data["model"]["total_agents"].to_list() == [12]
-
-        assert collected_data["agent"].shape == (4, 7)
-        assert set(collected_data["agent"].columns) == {
-            "wealth",
-            "age_ExampleAgentSet1",
-            "age_ExampleAgentSet2",
-            "age_ExampleAgentSet3",
-            "step",
-            "seed",
-            "batch",
-        }
-        assert collected_data["agent"]["wealth"].to_list() == [6, 7, 8, 9]
-        assert collected_data["agent"]["age_ExampleAgentSet1"].to_list() == [
-            10,
-            20,
-            30,
-            40,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet2"].to_list() == [
-            11,
-            22,
-            33,
-            44,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet3"].to_list() == [6, 7, 8, 9]
-        assert collected_data["agent"]["step"].to_list() == [5, 5, 5, 5]
-
-    def test_conditional_collect(self, fix1_model):
-        model = fix1_model
-        model.dc = DataCollector(
-            model=model,
-            trigger=custom_trigger,
-            model_reporters={
-                "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets
-                )
-            },
-            agent_reporters={
-                "wealth": lambda sets: sets[0]["wealth"],
-                "age": "age",
-            },
-        )
-
-        model.run_model_with_conditional_collect(5)
-        collected_data = model.dc.data
-
-        assert collected_data["model"].shape == (2, 4)
-        assert set(collected_data["model"].columns) == {
-            "step",
-            "seed",
-            "batch",
-            "total_agents",
-        }
-        assert collected_data["model"]["step"].to_list() == [2, 4]
-        assert collected_data["model"]["total_agents"].to_list() == [12, 12]
-
-        assert collected_data["agent"].shape == (8, 7)
-        assert set(collected_data["agent"].columns) == {
-            "wealth",
-            "age_ExampleAgentSet1",
-            "age_ExampleAgentSet2",
-            "age_ExampleAgentSet3",
-            "step",
-            "seed",
-            "batch",
-        }
-        assert set(collected_data["agent"].columns) == {
-            "wealth",
-            "age_ExampleAgentSet1",
-            "age_ExampleAgentSet2",
-            "age_ExampleAgentSet3",
-            "step",
-            "seed",
-            "batch",
-        }
-        assert collected_data["agent"]["wealth"].to_list() == [3, 4, 5, 6, 5, 6, 7, 8]
-        assert collected_data["agent"]["age_ExampleAgentSet1"].to_list() == [
-            10,
-            20,
-            30,
-            40,
-            10,
-            20,
-            30,
-            40,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet2"].to_list() == [
-            11,
-            22,
-            33,
-            44,
-            11,
-            22,
-            33,
-            44,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet3"].to_list() == [
-            3,
-            4,
-            5,
-            6,
-            5,
-            6,
-            7,
-            8,
-        ]
-        assert collected_data["agent"]["step"].to_list() == [2, 2, 2, 2, 4, 4, 4, 4]
-
-    def test_flush_local_csv(self, fix1_model):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            model = fix1_model
-            model.dc = DataCollector(
-                model=model,
-                trigger=custom_trigger,
-                model_reporters={
-                    "total_agents": lambda model: sum(
-                        len(agentset) for agentset in model.sets
-                    )
-                },
-                agent_reporters={
-                    "wealth": lambda sets: sets[0]["wealth"],
-                    "age": "age",
-                },
-                storage="csv",
-                storage_uri=tmpdir,
-            )
-
-            model.run_model_with_conditional_collect(4)
-            model.dc.flush()
-
-            # check deletion after flush
-            collected_data = model.dc.data
-            assert collected_data["model"].shape == (0, 0)
-            assert collected_data["agent"].shape == (0, 0)
-
-            created_files = os.listdir(tmpdir)
-            assert len(created_files) == 4, (
-                f"Expected 4 files, found {len(created_files)}: {created_files}"
-            )
-
-            model_df = pl.read_csv(
-                os.path.join(tmpdir, "model_step2_batch0.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(model_df.columns) == {"step", "seed", "batch", "total_agents"}
-            assert model_df["step"].to_list() == [2]
-            assert model_df["total_agents"].to_list() == [12]
-
-            agent_df = pl.read_csv(
-                os.path.join(tmpdir, "agent_step2_batch0.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(agent_df.columns) == {
-                "wealth",
-                "age_ExampleAgentSet1",
-                "age_ExampleAgentSet2",
-                "age_ExampleAgentSet3",
-                "step",
-                "seed",
-                "batch",
-            }
-            assert agent_df["step"].to_list() == [2, 2, 2, 2]
-            assert agent_df["wealth"].to_list() == [3, 4, 5, 6]
-            assert agent_df["age_ExampleAgentSet1"].to_list() == [10, 20, 30, 40]
-            assert agent_df["age_ExampleAgentSet2"].to_list() == [11, 22, 33, 44]
-            assert agent_df["age_ExampleAgentSet3"].to_list() == [
-                3,
-                4,
-                5,
-                6,
-            ]
-
-            agent_df = pl.read_csv(
-                os.path.join(tmpdir, "agent_step4_batch0.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert agent_df["step"].to_list() == [4, 4, 4, 4]
-            assert agent_df["wealth"].to_list() == [5, 6, 7, 8]
-
-    def test_flush_local_parquet(self, fix1_model):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            model = fix1_model
-            model.dc = DataCollector(
-                model=model,
-                trigger=custom_trigger,
-                model_reporters={
-                    "total_agents": lambda model: sum(
-                        len(agentset) for agentset in model.sets
-                    )
-                },
-                agent_reporters={
-                    "wealth": lambda sets: sets[0]["wealth"],
-                },
-                storage="parquet",
-                storage_uri=tmpdir,
-            )
-
-            model.dc.collect()
-            model.dc.flush()
-
-            created_files = os.listdir(tmpdir)
-            assert len(created_files) == 2, (
-                f"Expected 2 files, found {len(created_files)}: {created_files}"
-            )
-
-            model_df = pl.read_parquet(
-                os.path.join(tmpdir, "model_step0_batch0.parquet")
-            )
-            assert model_df["step"].to_list() == [0]
-            assert model_df["total_agents"].to_list() == [12]
-
-            agent_df = pl.read_parquet(
-                os.path.join(tmpdir, "agent_step0_batch0.parquet")
-            )
-            assert agent_df["step"].to_list() == [0, 0, 0, 0]
-            assert agent_df["wealth"].to_list() == [1, 2, 3, 4]
-
-    @pytest.mark.skipif(
-        os.getenv("SKIP_PG_TESTS") == "true",
-        reason="PostgreSQL tests are skipped on Windows runners",
+def test_model_data(model: Model):
+    collector = DataCollector(
+        model, model_reporters={"total": lambda m: m.sets["wolves"]["energy"].sum()}
     )
-    def test_postgress(self, fix1_model, postgres_uri):
-        model = fix1_model
-
-        # Connect directly and validate data
-        import psycopg2
-
-        conn = psycopg2.connect(postgres_uri)
-        cur = conn.cursor()
-
-        cur.execute("""
-            CREATE TABLE public.model_data (
-                step INTEGER,
-                seed VARCHAR,
-                batch INTEGER,
-                total_agents INTEGER
-            )
-        """)
-
-        cur.execute("""
-            CREATE TABLE public.agent_data (
-                step INTEGER,
-                seed VARCHAR,
-                batch INTEGER,
-                age_ExampleAgentSet1 INTEGER,
-                age_ExampleAgentSet2 INTEGER,
-                age_ExampleAgentSet3 INTEGER,
-                wealth INTEGER
-            )
-        """)
-        conn.commit()
-
-        model.dc = DataCollector(
-            model=model,
-            trigger=custom_trigger,
-            model_reporters={
-                "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets
-                )
-            },
-            agent_reporters={
-                "wealth": lambda sets: sets[0]["wealth"],
-                "age": "age",
-            },
-            storage="postgresql",
-            schema="public",
-            storage_uri=postgres_uri,
-        )
-
-        model.run_model_with_conditional_collect(4)
-        model.dc.flush()
-
-        # Connect directly and validate data
-        for _ in range(20):
-            cur.execute("SELECT COUNT(*) FROM model_data")
-            (count,) = cur.fetchone()
-            if count >= 2:  # expecting 2 rows
-                break
-            time.sleep(0.1)
-
-        # Check model data
-        cur.execute("SELECT step, total_agents FROM model_data ORDER BY step")
-        model_rows = cur.fetchall()
-        assert model_rows == [(2, 12), (4, 12)]
-
-        cur.execute(
-            "SELECT step, batch, wealth,age_ExampleAgentSet1, age_ExampleAgentSet2, age_ExampleAgentSet3 FROM agent_data WHERE step=2 ORDER BY wealth"
-        )
-        agent_rows = cur.fetchall()
-        assert agent_rows == [
-            (2, 0, 3, 10, 11, 3),
-            (2, 0, 4, 20, 22, 4),
-            (2, 0, 5, 30, 33, 5),
-            (2, 0, 6, 40, 44, 6),
-        ]
-
-        cur.close()
-        conn.close()
-
-    def test_batch_memory(self, fix2_model):
-        model = fix2_model
-        model.dc = DataCollector(
-            model=model,
-            trigger=custom_trigger,
-            model_reporters={
-                "total_agents": lambda model: sum(
-                    len(agentset) for agentset in model.sets
-                )
-            },
-            agent_reporters={
-                "wealth": lambda sets: sets[0]["wealth"],
-                "age": "age",
-            },
-        )
-
-        model.run_model_with_conditional_collect_multiple_batch(5)
-        collected_data = model.dc.data
-        assert collected_data["model"].shape == (4, 4)
-        assert set(collected_data["model"].columns) == {
-            "step",
-            "seed",
-            "batch",
-            "total_agents",
-        }
-        assert collected_data["model"]["step"].to_list() == [2, 2, 4, 4]
-        assert collected_data["model"]["batch"].to_list() == [0, 1, 0, 1]
-        assert collected_data["model"]["total_agents"].to_list() == [12, 12, 12, 12]
-
-        assert collected_data["agent"].shape == (16, 7)
-        assert set(collected_data["agent"].columns) == {
-            "wealth",
-            "age_ExampleAgentSet1",
-            "age_ExampleAgentSet2",
-            "age_ExampleAgentSet3",
-            "step",
-            "seed",
-            "batch",
-        }
-
-        assert set(collected_data["agent"].columns) == {
-            "wealth",
-            "age_ExampleAgentSet1",
-            "age_ExampleAgentSet2",
-            "age_ExampleAgentSet3",
-            "step",
-            "seed",
-            "batch",
-        }
-
-        assert collected_data["agent"]["step"].to_list() == [
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            2,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-            4,
-        ]
-        assert collected_data["agent"]["wealth"].to_list() == [
-            2,
-            3,
-            4,
-            5,
-            3,
-            4,
-            5,
-            6,
-            4,
-            5,
-            6,
-            7,
-            5,
-            6,
-            7,
-            8,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet1"].to_list() == [
-            10,
-            20,
-            30,
-            40,
-            10,
-            20,
-            30,
-            40,
-            10,
-            20,
-            30,
-            40,
-            10,
-            20,
-            30,
-            40,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet2"].to_list() == [
-            11,
-            22,
-            33,
-            44,
-            11,
-            22,
-            33,
-            44,
-            11,
-            22,
-            33,
-            44,
-            11,
-            22,
-            33,
-            44,
-        ]
-        assert collected_data["agent"]["age_ExampleAgentSet3"].to_list() == [
-            2,
-            3,
-            4,
-            5,
-            3,
-            4,
-            5,
-            6,
-            4,
-            5,
-            6,
-            7,
-            5,
-            6,
-            7,
-            8,
-        ]
-
-        with pytest.raises(pl.exceptions.ColumnNotFoundError, match="max_wealth"):
-            collected_data["agent"]["max_wealth"]
-
-    def test_batch_save(self, fix2_model):
-        with tempfile.TemporaryDirectory() as tmpdir:
-            model = fix2_model
-            model.dc = DataCollector(
-                model=model,
-                trigger=custom_trigger,
-                model_reporters={
-                    "total_agents": lambda model: sum(
-                        len(agentset) for agentset in model.sets
-                    )
-                },
-                agent_reporters={
-                    "wealth": lambda sets: sets[0]["wealth"],
-                    "age": "age",
-                },
-                storage="csv",
-                storage_uri=tmpdir,
-            )
-
-            model.run_model_with_conditional_collect_multiple_batch(5)
-            model.dc.flush()
-
-            # check deletion after flush
-            collected_data = model.dc.data
-            assert collected_data["model"].shape == (0, 0)
-            assert collected_data["agent"].shape == (0, 0)
-
-            created_files = os.listdir(tmpdir)
-            print(created_files)
-            assert len(created_files) == 8, (
-                f"Expected 4 files, found {len(created_files)}: {created_files}"
-            )
-
-            # test model batch reset
-            model_df_step2_batch0 = pl.read_csv(
-                os.path.join(tmpdir, "model_step2_batch0.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(model_df_step2_batch0.columns) == {
-                "step",
-                "seed",
-                "batch",
-                "total_agents",
-            }
-            assert model_df_step2_batch0["step"].to_list() == [2]
-            assert model_df_step2_batch0["total_agents"].to_list() == [12]
-
-            model_df_step2_batch0 = pl.read_csv(
-                os.path.join(tmpdir, "model_step2_batch1.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(model_df_step2_batch0.columns) == {
-                "step",
-                "seed",
-                "batch",
-                "total_agents",
-            }
-            assert model_df_step2_batch0["step"].to_list() == [2]
-            assert model_df_step2_batch0["total_agents"].to_list() == [12]
-
-            model_df_step4_batch0 = pl.read_csv(
-                os.path.join(tmpdir, "model_step4_batch0.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(model_df_step4_batch0.columns) == {
-                "step",
-                "seed",
-                "batch",
-                "total_agents",
-            }
-            assert model_df_step4_batch0["step"].to_list() == [4]
-            assert model_df_step4_batch0["total_agents"].to_list() == [12]
-
-            # test agent batch reset
-            agent_df_step2_batch0 = pl.read_csv(
-                os.path.join(tmpdir, "agent_step2_batch0.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(agent_df_step2_batch0.columns) == {
-                "wealth",
-                "age_ExampleAgentSet1",
-                "age_ExampleAgentSet2",
-                "age_ExampleAgentSet3",
-                "step",
-                "seed",
-                "batch",
-            }
-            assert agent_df_step2_batch0["step"].to_list() == [2, 2, 2, 2]
-            assert agent_df_step2_batch0["wealth"].to_list() == [2, 3, 4, 5]
-            assert agent_df_step2_batch0["age_ExampleAgentSet1"].to_list() == [
-                10,
-                20,
-                30,
-                40,
-            ]
-            assert agent_df_step2_batch0["age_ExampleAgentSet2"].to_list() == [
-                11,
-                22,
-                33,
-                44,
-            ]
-            assert agent_df_step2_batch0["age_ExampleAgentSet3"].to_list() == [
-                2,
-                3,
-                4,
-                5,
-            ]
-
-            agent_df_step2_batch1 = pl.read_csv(
-                os.path.join(tmpdir, "agent_step2_batch1.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(agent_df_step2_batch1.columns) == {
-                "wealth",
-                "age_ExampleAgentSet1",
-                "age_ExampleAgentSet2",
-                "age_ExampleAgentSet3",
-                "step",
-                "seed",
-                "batch",
-            }
-            assert agent_df_step2_batch1["step"].to_list() == [2, 2, 2, 2]
-            assert agent_df_step2_batch1["wealth"].to_list() == [3, 4, 5, 6]
-            assert agent_df_step2_batch1["age_ExampleAgentSet1"].to_list() == [
-                10,
-                20,
-                30,
-                40,
-            ]
-            assert agent_df_step2_batch1["age_ExampleAgentSet2"].to_list() == [
-                11,
-                22,
-                33,
-                44,
-            ]
-            assert agent_df_step2_batch1["age_ExampleAgentSet3"].to_list() == [
-                3,
-                4,
-                5,
-                6,
-            ]
-
-            agent_df_step4_batch0 = pl.read_csv(
-                os.path.join(tmpdir, "agent_step4_batch0.csv"),
-                schema_overrides={"seed": pl.Utf8},
-            )
-            assert set(agent_df_step4_batch0.columns) == {
-                "wealth",
-                "age_ExampleAgentSet1",
-                "age_ExampleAgentSet2",
-                "age_ExampleAgentSet3",
-                "step",
-                "seed",
-                "batch",
-            }
-            assert agent_df_step4_batch0["step"].to_list() == [4, 4, 4, 4]
-            assert agent_df_step4_batch0["wealth"].to_list() == [4, 5, 6, 7]
-            assert agent_df_step4_batch0["age_ExampleAgentSet1"].to_list() == [
-                10,
-                20,
-                30,
-                40,
-            ]
-            assert agent_df_step4_batch0["age_ExampleAgentSet2"].to_list() == [
-                11,
-                22,
-                33,
-                44,
-            ]
-            assert agent_df_step4_batch0["age_ExampleAgentSet3"].to_list() == [
-                4,
-                5,
-                6,
-                7,
-            ]
+    run_and_collect(model, collector, 2)
+    assert collector.data["model"].rows(named=True) == [
+        {"time": 1.0, "seed": "42", "batch": 0, "total": 9},
+        {"time": 2.0, "seed": "42", "batch": 0, "total": 12},
+    ]
+    assert collector.data["agent"].is_empty()
 
 
-class MoneyModel(Model):
-    """A model with one set, to test collecting and flushing."""
-
-    def __init__(self, seed: int = 1, **kwargs):
-        super().__init__(seed)
-        agents = ExampleAgentSet1(self)
-        self.sets.add(agents)
-        kwargs = {"agent_reporters": {"w": "wealth"}} | kwargs
-        self.dc = DataCollector(self, **kwargs)
-
-
-class TestFlush:
-    @pytest.mark.parametrize("storage", ["csv", "parquet"])
-    def test_creates_the_folder(self, tmp_path, storage: str):
-        folder = tmp_path / "new" / "data"
-        model = MoneyModel(storage=storage, storage_uri=str(folder))
-        model.dc.collect()
-        model.dc.flush()
-        assert [f.name for f in folder.iterdir()] == [f"agent_step0_batch0.{storage}"]
-        assert model.dc.data["agent"].is_empty()
-
-    def test_failed_write_raises_and_keeps_the_data(self, tmp_path):
-        (tmp_path / "file").touch()
-        model = MoneyModel(storage="csv", storage_uri=str(tmp_path / "file"))
-        model.dc.collect()
-        with pytest.raises(OSError):
-            model.dc.flush()
-        assert len(model.dc.data["agent"]) == 4
-
-    def test_memory_storage_raises_and_keeps_the_data(self):
-        model = MoneyModel()
-        model.dc.collect()
-        with pytest.raises(ValueError, match="memory"):
-            model.dc.flush()
-        assert len(model.dc.data["agent"]) == 4
-
-
-class TestReporters:
-    @pytest.mark.parametrize(
-        "reporter",
-        [
-            lambda s: s["wealth"],
-            lambda s: s.df["wealth"],
-            lambda s: s.df.select("wealth"),
-        ],
+def test_agent_data_has_a_row_per_agent(model: Model):
+    """Sets of different sizes, one of which lacks a column."""
+    collector = DataCollector(
+        model,
+        agent_reporters={
+            "energy": "energy",
+            "wool": "wool",
+            "double": lambda s: s["energy"] * 2,
+            "bald": lambda s: s["wool"] < 1 if s.name == "sheep" else None,
+        },
     )
-    def test_reporter_for_one_set(self, reporter):
-        model = MoneyModel(agent_reporters={"w": reporter})
-        model.dc.collect()
-        assert model.dc.data["agent"].to_series(0).to_list() == [1, 2, 3, 4]
+    run_and_collect(model, collector, 2)
+    data = collector.data["agent"]
+    assert data.columns[:5] == ["time", "seed", "batch", "agent_set", "unique_id"]
+    assert data.filter(time=1.0).drop("time", "seed", "batch").rows() == [
+        ("wolves", 1, 2, None, 4, None),
+        ("wolves", 2, 3, None, 6, None),
+        ("wolves", 3, 4, None, 8, None),
+        ("sheep", 4, 11, 0.5, 22, True),
+        ("sheep", 5, 21, 1.5, 42, False),
+    ]
+    assert len(data) == 10
 
-    def test_error_in_registry_reporter_is_shown(self):
-        def reporter(sets):
-            return sets["ExampleAgentSet1"]["wealth"] + undefined  # noqa: F821
 
-        model = MoneyModel(agent_reporters={"w": reporter})
-        with pytest.raises(Exception) as error:
-            model.dc.collect()
-        assert isinstance(error.value.__cause__, NameError)
+def test_batch_counts_collections_at_the_same_time(model: Model):
+    collector = DataCollector(model, **REPORTERS)
+    collector.collect()
+    collector.collect()
+    model.run_for(1)
+    collector.collect()
+    assert collector.data["model"].select("time", "batch").rows() == [
+        (0.0, 0),
+        (0.0, 1),
+        (1.0, 0),
+    ]
 
-    def test_column_that_changes_type(self):
-        values = iter([None, 0, 0.5])
-        model = MoneyModel(model_reporters={"x": lambda m: next(values)})
-        for _ in range(3):
-            model.dc.collect()
-        assert model.dc.data["model"]["x"].to_list() == [None, 0, 0.5]
+
+def test_conditional_collect(model: Model):
+    collector = DataCollector(model, trigger=lambda m: m.time % 2 == 0, **REPORTERS)
+    for _ in range(4):
+        model.run_for(1)
+        collector.conditional_collect()
+    assert collector.data["model"]["time"].to_list() == [2.0, 4.0]
+    with pytest.raises(ValueError, match="no trigger"):
+        DataCollector(model, **REPORTERS).conditional_collect()
+
+
+@pytest.mark.parametrize("storage", ["csv", "parquet"])
+def test_flush(model: Model, tmp_path: Path, storage: str):
+    folder = tmp_path / "new" / "run_1"
+    read = getattr(pl, f"read_{storage}")
+    collector = DataCollector(model, storage=storage, storage_uri=folder, **REPORTERS)
+    run_and_collect(model, collector, 2)
+    expected = collector.data
+    collector.flush()
+    assert collector.data["model"].is_empty()
+    collector.flush()  # Nothing new, so no files
+    run_and_collect(model, collector, 1)
+    collector.flush()
+    assert len(list(folder.iterdir())) == 4
+    assert read(folder / f"agent_0.{storage}").shape == expected["agent"].shape
+    model_data = pl.concat(read(f) for f in sorted(folder.glob("model_*")))
+    assert model_data["time"].to_list() == [1.0, 2.0, 3.0]
+
+
+def test_runs_dont_overwrite_each_other(model: Model, tmp_path: Path):
+    options = {"storage": "csv", "storage_uri": tmp_path, **REPORTERS}
+    first, second = DataCollector(model, **options), DataCollector(model, **options)
+    first.collect()
+    second.collect()
+    first.flush()
+    before = (tmp_path / "model_0.csv").read_text()
+    with pytest.raises(FileExistsError):
+        second.flush()
+    assert len(second.data["model"]) == 1  # Still in memory
+    assert (tmp_path / "model_0.csv").read_text() == before
+    with pytest.raises(FileExistsError, match="another folder"):
+        DataCollector(model, **options)
+
+
+def test_failed_flush_keeps_the_data(model: Model, tmp_path: Path):
+    # CSV can't hold lists. The model data is written before that
+    collector = DataCollector(
+        model,
+        model_reporters=REPORTERS["model_reporters"],
+        agent_reporters={"pair": lambda s: pl.Series([[1, 2]] * len(s))},
+        storage="csv",
+        storage_uri=tmp_path,
+    )
+    collector.collect()
+    with pytest.raises(pl.exceptions.ComputeError):
+        collector.flush()
+    assert len(collector.data["agent"]) == 5
+    assert [f.name for f in tmp_path.iterdir()] == ["model_0.csv"]
+    collector.collect()
+    with pytest.raises(pl.exceptions.ComputeError):
+        collector.flush()  # The same error, and no complaint about model_0
+
+
+def test_spawned_seeds_differ():
+    models = [Model(rng=rng) for rng in np.random.default_rng(5).spawn(2)]
+    assert [DataCollector(model).seed for model in models] == ["5:0", "5:1"]
+
+
+def test_mistakes(model: Model):
+    with pytest.raises(ValueError, match="needs a folder"):
+        DataCollector(model, storage="csv")
+    with pytest.raises(ValueError, match="time"):
+        DataCollector(model, model_reporters={"time": lambda m: 1})
+    with pytest.raises(ValueError, match="nothing to flush to"):
+        DataCollector(model).flush()
+    with pytest.raises(KeyError, match="wol"):
+        DataCollector(model, agent_reporters={"wool": "wol"}).collect()
+    with pytest.raises(TypeError, match="each of the 3 agents"):
+        DataCollector(model, agent_reporters={"n": lambda s: s["energy"][:1]}).collect()
+
+
+def test_error_in_a_reporter_leaves_no_half_collection(model: Model):
+    collector = DataCollector(
+        model,
+        model_reporters=REPORTERS["model_reporters"],
+        agent_reporters={"wool": lambda s: s["wool"]},
+    )
+    with pytest.raises(pl.exceptions.ColumnNotFoundError):
+        collector.collect()
+    assert collector.data["model"].is_empty()
+
+
+def test_column_that_changes_type(model: Model):
+    collector = DataCollector(
+        model, model_reporters={"half": lambda m: m.time / 2 if m.time else None}
+    )
+    collector.collect()
+    run_and_collect(model, collector, 1)
+    assert collector.data["model"]["half"].to_list() == [None, 0.5]

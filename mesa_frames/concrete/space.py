@@ -3,43 +3,14 @@ Polars-based implementation of spatial structures for mesa-frames.
 
 This module provides concrete implementations of spatial structures using Polars
 as the backend for DataFrame operations. It defines the Grid class, which
-implements a 2D grid structure using Polars DataFrames for efficient spatial
+implements a grid using Polars DataFrames for efficient spatial
 operations and agent positioning.
 
 Classes:
     Grid(AbstractGrid, PolarsMixin):
-        A Polars-based implementation of a 2D grid. This class uses Polars
+        A Polars-based implementation of a grid. This class uses Polars
         DataFrames to store and manipulate spatial data, providing high-performance
         operations for large-scale spatial simulations.
-
-The Grid class is designed to be used within Model instances to represent
-the spatial environment of the simulation. It leverages the power of Polars for
-fast and efficient data operations on spatial attributes and agent positions.
-
-Usage:
-    The Grid class can be used directly in a model to represent the
-    spatial environment:
-
-    from mesa_frames.concrete.model import Model
-    from mesa_frames.concrete.space import Grid
-    from mesa_frames.concrete.agentset import AgentSet
-
-    class MyAgents(AgentSet):
-        # ... agent implementation ...
-
-    class MyModel(Model):
-        def __init__(self, width, height):
-            super().__init__()
-            self.space = Grid(self, [width, height])
-            self.sets += MyAgents(self)
-
-        def step(self):
-            # Move agents
-            self.space.move_agents(self.sets)
-            # ... other model logic ...
-
-For more detailed information on the Grid class and its methods,
-refer to the class docstring.
 """
 
 from collections.abc import Callable, Sequence
@@ -64,11 +35,9 @@ class Grid(AbstractGrid, PolarsMixin):
         "_agents": ("clone", []),
         "_cells": ("clone", []),
         "_cells_capacity": ("copy", []),
-        "_offsets": ("clone", []),
     }
     _cells: pl.DataFrame
     _cells_capacity: np.ndarray
-    _offsets: pl.DataFrame
 
     def _empty_cell_condition(self, cap: np.ndarray) -> np.ndarray:
         # Create a boolean mask of the same shape as cap
@@ -86,7 +55,7 @@ class Grid(AbstractGrid, PolarsMixin):
     def _generate_empty_grid(
         self, dimensions: Sequence[int], capacity: int | None
     ) -> np.ndarray:
-        if not capacity:
+        if capacity is None:
             capacity = np.inf
         return np.full(dimensions, capacity)
 
@@ -100,23 +69,21 @@ class Grid(AbstractGrid, PolarsMixin):
         # Get the coordinates of cells that meet the condition
         coords = np.array(np.where(condition(self._cells_capacity))).T
 
-        if respect_capacity and condition != self._full_cell_condition:
-            capacities = self._cells_capacity[tuple(coords.T)]
-        else:
-            # If not respecting capacity or for full cells, set capacities to 1
-            capacities = np.ones(len(coords), dtype=int)
-
         if n is not None:
+            if respect_capacity:
+                capacities = self._cells_capacity[tuple(coords.T)]
+                coords, capacities = coords[capacities > 0], capacities[capacities > 0]
             if with_replacement:
-                if respect_capacity and condition != self._full_cell_condition:
-                    assert n <= capacities.sum(), (
-                        "Requested sample size exceeds the total available capacity."
-                    )
+                if respect_capacity:
+                    if n > capacities.sum():
+                        raise ValueError(
+                            f"There is only room for {int(capacities.sum())} agents, not {n}."
+                        )
 
                 sampled_coords = np.empty((0, coords.shape[1]), dtype=coords.dtype)
                 while len(sampled_coords) < n:
                     remaining_samples = n - len(sampled_coords)
-                    sampled_indices = self.random.choice(
+                    sampled_indices = self.rng.choice(
                         len(coords),
                         size=remaining_samples,
                         replace=True,
@@ -125,7 +92,7 @@ class Grid(AbstractGrid, PolarsMixin):
                         sampled_indices, return_counts=True
                     )
 
-                    if respect_capacity and condition != self._full_cell_condition:
+                    if respect_capacity:
                         # Calculate valid counts for each unique index
                         # (as integers: the capacities are floats, and can be infinite)
                         valid_counts = np.minimum(
@@ -141,19 +108,20 @@ class Grid(AbstractGrid, PolarsMixin):
                     # Extend sampled_coords
                     sampled_coords = np.vstack((sampled_coords, new_coords))
 
-                    if respect_capacity and condition != self._full_cell_condition:
+                    if respect_capacity:
                         # Update coords and capacities
                         mask = capacities > 0
                         coords = coords[mask]
                         capacities = capacities[mask]
 
                 sampled_coords = sampled_coords[:n]
-                self.random.shuffle(sampled_coords)
+                self.rng.shuffle(sampled_coords)
             else:
-                assert n <= len(coords), (
-                    "Requested sample size exceeds the number of available cells."
-                )
-                sampled_indices = self.random.choice(len(coords), size=n, replace=False)
+                if n > len(coords):
+                    raise ValueError(
+                        f"There are only {len(coords)} such cells, not {n}."
+                    )
+                sampled_indices = self.rng.choice(len(coords), size=n, replace=False)
                 sampled_coords = coords[sampled_indices]
         else:
             sampled_coords = coords
@@ -194,35 +162,22 @@ class Grid(AbstractGrid, PolarsMixin):
         return self._cells_capacity
 
     def _update_capacity_cells(self, cells: pl.DataFrame) -> np.ndarray:
-        # Get the coordinates of the cells to update
-        coords = cells[self._pos_col_names]
-
-        # Get the current capacity of updatable cells
-        current_capacity = (
-            coords.join(self._cells, on=self._pos_col_names, how="left")
-            .fill_null(self._capacity)["capacity"]
-            .to_numpy()
+        index = tuple(cells[self._pos_col_names].to_numpy().T)
+        agents_in_cells = np.zeros_like(self._cells_capacity)
+        np.add.at(
+            agents_in_cells, tuple(self._agents[self._pos_col_names].to_numpy().T), 1
         )
-
-        # Calculate the number of agents currently in each cell
-        agents_in_cells = (
-            current_capacity - self._cells_capacity[tuple(zip(*coords.to_numpy()))]
-        )
-
-        # Update the capacity in self._cells_capacity
-        new_capacity = cells["capacity"].to_numpy() - agents_in_cells
-
-        # Assert that no new capacity is negative
-        assert np.all(new_capacity >= 0), (
-            "New capacity of a cell cannot be less than the number of agents in it."
-        )
-
-        self._cells_capacity[tuple(zip(*coords.to_numpy()))] = new_capacity
-
+        default = np.inf if self._capacity is None else self._capacity
+        capacity = cells["capacity"].cast(pl.Float64).fill_null(default).to_numpy()
+        new_capacity = capacity - agents_in_cells[index]
+        if not (new_capacity >= 0).all():  # Also if it's not a number
+            raise ValueError(
+                "New capacity of a cell cannot be less than the number of agents in it."
+            )
+        self._cells_capacity[index] = new_capacity
         return self._cells_capacity
 
     @property
     def remaining_capacity(self) -> int | Infinity:
-        if not self._capacity:
-            return inf
-        return int(self._cells_capacity.sum())
+        capacity = self._cells_capacity.sum()
+        return inf if np.isinf(capacity) else int(capacity)
