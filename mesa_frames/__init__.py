@@ -27,7 +27,7 @@ Usage:
     model.run_for(10)
 
 Developed by: Project Mesa, Adam Amer
-License: MIT
+License: Apache-2.0
 GitHub: https://github.com/mesa/mesa-frames
 """
 

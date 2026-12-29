@@ -33,6 +33,7 @@ Check these first if you used mesa-frames from the `main` branch. Your model may
 - **`DataCollector` gives one row per agent**, with `time`, `agent_set` and `unique_id`. It writes CSV or Parquet, and never overwrites files. Storage in S3 and PostgreSQL is gone, and so are `reset_memory` and `max_worker`: write `datacollector.data["agent"]` with Polars instead.
 - **Removed**: the `inplace` option, `+` and `-` on agent sets and on `model.sets` (`+=` and `-=` stay), `do(mask=...)`, `reversed(agents)`, `model.sets.replace`, `rename`, `sort`, `shuffle` and `model.sets.some_column`. Copy with `copy.deepcopy(...)` if you need one.
 - **Mistakes that used to pass raise an error**: `agents.wealth = ...` for a column, the same agent twice in a mask or on the grid, a mask with the wrong length, positions outside the grid or that aren't whole numbers, more agents in a cell than its capacity, and an unknown name in `model.sets.do(sets=...)`. On a torus, positions outside the grid wrap around.
+- **Licence**: Apache 2.0, like Mesa. The metadata of the alpha said MIT.
 
 ### New
 
