@@ -1634,9 +1634,9 @@ par_model_frame = frames.get("Parallel (Polars)", pl.DataFrame())
 ## 5. Comparing the Update Rules
 
 Even though micro rules differ, aggregate trajectories remain qualitatively similar (sugar trends up while population gradually declines).
-When we join the traces step-by-step, we see small but noticeable deviations introduced by synchronous conflict resolution (e.g., a few more retirements when conflicts cluster).
+When we join the traces step-by-step, we see small but noticeable deviations introduced by synchronous conflict resolution.
 
-In our run (seed=42, with vacated origins available to others), the final-step Gini differs by ≈0.045, and wealth-trait correlations diverge by a few 1e-2 to 1e-1.
+In our run (seed=42, with vacated origins available to others), the final-step Gini differs by ≈0.016.
 These gaps vary by seed and grid size. In practice the parallel rule is best seen as a *performance-oriented relaxation* of the sequential schedule: it can preserve broad macro trends, but it is not a drop-in replacement when you care about seed-level microstructure."""
 
 # %%

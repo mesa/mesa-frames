@@ -119,7 +119,11 @@ uv sync --all-extras
 
        def give_money(self):
            self.select(self.wealth > 0)
-           other_agents = self.df.sample(n=len(self.active_agents), with_replacement=True)
+           other_agents = self.df.sample(
+               n=len(self.active_agents),
+               with_replacement=True,
+               seed=self.random.integers(2**31),
+           )
            self["active", "wealth"] -= 1
            new_wealth = other_agents.group_by("unique_id").len()
            self[new_wealth, "wealth"] += new_wealth["len"]
@@ -127,9 +131,9 @@ uv sync --all-extras
        def step(self):
            self.do("give_money")
 
-   class MoneyModelDF(Model):
-       def __init__(self, N: int):
-           super().__init__()
+   class MoneyModel(Model):
+       def __init__(self, N: int, seed: int | None = None):
+           super().__init__(seed)
            self.sets += MoneyAgents(N, self)
 
        def step(self):
