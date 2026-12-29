@@ -271,5 +271,5 @@ for implementation in [
 ## Conclusion 🎉
 
 - With a thousand agents, Mesa is at least as fast: every operation on a DataFrame has a fixed cost.
-- That cost hardly grows with the number of agents, so mesa-frames pulls ahead as the population gets larger.
+- That cost grows much more slowly than the work Mesa does per agent, so mesa-frames pulls ahead as the population gets larger.
 - The two models are not identical. In Mesa agents act one after another, so money received can be given away in the same step. Here all agents give at once."""
