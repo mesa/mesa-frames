@@ -468,7 +468,7 @@ class Space(CopyMixin, DataFrameMixin):
     ) -> Self:
         """Remove agents from the space.
 
-        Does not remove the agents from the model.
+        Does not remove the agents from the model. Agents that are not in the space are ignored.
 
         Parameters
         ----------
@@ -476,11 +476,6 @@ class Space(CopyMixin, DataFrameMixin):
             The agents to remove from the space
         inplace : bool, optional
             Whether to perform the operation inplace, by default True
-
-        Raises
-        ------
-        ValueError
-            If some agents are not part of the model.
 
         Returns
         -------
@@ -1610,16 +1605,6 @@ class AbstractGrid(AbstractDiscreteSpace):
         obj = self._get_obj(inplace)
 
         agents = obj._get_ids_srs(agents)
-
-        if __debug__:
-            # Check ids presence in model via public ids
-            b_contained = agents.is_in(obj.model.sets.ids)
-            if (isinstance(b_contained, Series) and not b_contained.all()) or (
-                isinstance(b_contained, bool) and not b_contained
-            ):
-                raise ValueError("Some agents are not in the model")
-
-        # Remove agents
         obj._cells_capacity = obj._update_capacity_agents(agents, operation="removal")
 
         obj._agents = obj._df_remove(obj._agents, mask=agents, index_cols="agent_id")

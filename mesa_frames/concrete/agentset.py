@@ -298,6 +298,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             how="diagonal_relaxed",
         )
         self._update_mask(active)
+        self._free_cells(order.filter(~order.is_in(self.index.implode())))
 
     def get(
         self,
@@ -316,6 +317,11 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             return masked_df[masked_df.columns[0]]
         return masked_df
 
+    def discard(self, agents: PolarsIdsLike | AgentMask, inplace: bool = True) -> Self:
+        if agents is None or len(self) == 0:
+            return self._get_obj(inplace)
+        return self.remove(self._get_bool_mask(agents), inplace=inplace)
+
     def remove(self, agents: PolarsIdsLike | AgentMask, inplace: bool = True) -> Self:
         if isinstance(agents, str) and agents == "active":
             agents = self.active_agents
@@ -327,8 +333,13 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         # Validate presence
         if not ids.is_in(obj._df["unique_id"]).all():
             raise KeyError("Some 'unique_id' of mask are not present in this AgentSet.")
-        # Remove by ids
+        obj._free_cells(ids)
         return obj._discard(ids)
+
+    def _free_cells(self, ids: pl.Series) -> None:
+        """Take agents off the grid, unless this is a copy of the set in the model."""
+        if self.model._space is not None and any(s is self for s in self.model.sets):
+            self.model.space.remove_agents(ids)
 
     def set(
         self,
