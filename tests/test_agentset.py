@@ -601,3 +601,119 @@ class Test_AgentSet:
         assert pos.columns == ["unique_id", "dim_0", "dim_1"]
         assert pos["dim_0"].to_list() == [0, 1, None, None]
         assert pos["dim_1"].to_list() == [0, 1, None, None]
+
+
+class WealthAgents(AgentSet):
+    def __init__(self, model: Model, wealth: list[int]):
+        super().__init__(model)
+        self.add({"wealth": wealth})
+        self.calls = []
+
+    def step(self) -> None: ...
+
+    def bump(self) -> None:
+        self["wealth"] += 10
+        self.calls.append(len(self))
+
+    def birth(self) -> None:
+        self.add({"wealth": [100]})
+
+    def die(self) -> None:
+        self.remove(self["wealth"] <= 3)
+
+    def share(self) -> None:
+        self["share"] = self["wealth"] * 10 / self.model.sets[0]["wealth"].sum()
+
+    def remove_poorest(self) -> None:
+        self.model.sets[0].remove(self.model.sets[0]["wealth"] == 1)
+
+    def fail(self) -> None:
+        raise RuntimeError
+
+
+@pytest.fixture
+def wealth_agents() -> WealthAgents:
+    """Agents with wealth 1 to 4, of which 3 and 4 are selected."""
+    model = Model(seed=1)
+    agents = WealthAgents(model, [1, 2, 3, 4])
+    model.sets.add(agents)
+    agents.select(agents["wealth"] > 2)
+    return agents
+
+
+class TestSelectionFollowsAgents:
+    @pytest.mark.parametrize(
+        "change",
+        [
+            lambda a: a.sort("wealth", ascending=False),
+            lambda a: a.shuffle(),
+            lambda a: setattr(a, "df", a.df.reverse()),
+            lambda a: setattr(a, "df", a.df.filter(pl.col("wealth") != 1)),
+            lambda a: a.set("age", 5),
+            lambda a: a.set("age", 5, mask="active"),
+            lambda a: a.remove(a["wealth"] == 1),
+            lambda a: a.do("step", mask=a["wealth"] < 2),
+        ],
+        ids="sort shuffle reverse_df filter_df set set_active remove masked_do".split(),
+    )
+    def test_selection_is_kept(self, wealth_agents: WealthAgents, change):
+        change(wealth_agents)
+        assert sorted(wealth_agents.active_agents["wealth"]) == [3, 4]
+
+    def test_two_writes_to_active(self, wealth_agents: WealthAgents):
+        wealth_agents["age"] = 0
+        wealth_agents["active", "wealth"] -= 1
+        wealth_agents["active", "age"] += 1
+        assert wealth_agents["wealth"].to_list() == [1, 2, 2, 3]
+        assert wealth_agents["age"].to_list() == [0, 0, 1, 1]
+
+    def test_agents_new_in_df_are_active(self, wealth_agents: WealthAgents):
+        new = pl.DataFrame({"unique_id": [7], "wealth": [9]}).cast(
+            {"unique_id": pl.UInt64}
+        )
+        wealth_agents.df = pl.concat([wealth_agents.df, new], how="diagonal")
+        assert wealth_agents.active_agents["wealth"].to_list() == [3, 4, 9]
+
+    def test_select_expression_on_empty_set(self):
+        agents = ExampleAgentSet(Model())
+        agents.select(pl.col("wealth") > 0)
+        assert len(agents.active_agents) == 0
+
+
+class TestMaskedDo:
+    def test_acts_on_the_masked_agents(self, wealth_agents: WealthAgents):
+        ids = wealth_agents["unique_id"]
+        calls = wealth_agents.calls
+        # The order of the ids doesn't matter
+        wealth_agents.do("bump", mask=ids[[3, 0]])
+        assert wealth_agents["wealth"].to_list() == [11, 2, 3, 14]
+        assert wealth_agents["unique_id"].to_list() == ids.to_list()
+        assert wealth_agents.active_agents["wealth"].to_list() == [3, 14]
+        assert wealth_agents.calls is calls
+        assert calls == [2]
+
+    def test_model_still_has_all_agents(self, wealth_agents: WealthAgents):
+        wealth_agents.do("share", mask=wealth_agents["wealth"] > 2)
+        assert wealth_agents["share"].to_list() == [None, None, 3, 4]
+        wealth_agents.do("remove_poorest", mask=wealth_agents["wealth"] > 2)
+        assert wealth_agents["wealth"].to_list() == [2, 3, 4]
+
+    def test_births_and_deaths(self, wealth_agents: WealthAgents):
+        wealth_agents.do("birth", mask=wealth_agents["wealth"] > 2)
+        assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4, 100]
+        assert wealth_agents.active_agents["wealth"].to_list() == [3, 4, 100]
+        wealth_agents.do("die", mask=wealth_agents["wealth"] > 2)
+        assert wealth_agents["wealth"].to_list() == [1, 2, 4, 100]
+        assert wealth_agents.active_agents["wealth"].to_list() == [4, 100]
+
+    def test_not_inplace(self, wealth_agents: WealthAgents):
+        result = wealth_agents.do(
+            "bump", mask=wealth_agents["wealth"] > 2, inplace=False
+        )
+        assert result["wealth"].to_list() == [1, 2, 13, 14]
+        assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4]
+
+    def test_error_in_method_loses_no_agents(self, wealth_agents: WealthAgents):
+        with pytest.raises(RuntimeError):
+            wealth_agents.do("fail", mask=wealth_agents["wealth"] > 2)
+        assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4]

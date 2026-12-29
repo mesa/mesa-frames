@@ -376,6 +376,10 @@ class TestAgentSetRegistry:
         before = reg.ids.len()
         reg.remove(reg[0])
         assert reg.ids.len() < before
+        # Changes made through a set itself show up as well
+        ids = reg[0]["unique_id"]
+        reg[0].remove(ids[:1])
+        assert reg.ids.to_list() == ids[1:].to_list()
 
     # Dunder: __getitem__
     def test__getitem__(self, fix_registry_with_two: AgentSetRegistry) -> None:

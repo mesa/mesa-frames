@@ -63,7 +63,6 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
     """A collection of AgentSets. All agents of the model are stored here."""
 
     _agentsets: list[AgentSet]
-    _ids: pl.Series
 
     def __init__(self, model: mesa_frames.concrete.model.Model) -> None:
         """Initialize a new AgentSetRegistry.
@@ -75,7 +74,6 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
         """
         self._model = model
         self._agentsets = []
-        self._ids = pl.Series(name="unique_id", dtype=pl.UInt64)
 
     def add(
         self,
@@ -105,12 +103,11 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
                 agentset.name = name
             existing_names.add(name)
         new_ids = pl.concat(
-            [obj._ids] + [pl.Series(agentset.index) for agentset in other_list]
+            [obj.ids] + [pl.Series(agentset.index) for agentset in other_list]
         )
         if new_ids.is_duplicated().any():
             raise ValueError("Some of the agent IDs are not unique.")
         obj._agentsets.extend(other_list)
-        obj._ids = new_ids
         return obj
 
     def rename(
@@ -323,9 +320,6 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
                     v._name = k  # type: ignore[attr-defined]
                 target._agentsets[idx] = v
 
-        # Recompute ids cache
-        target._recompute_ids()
-
         return target
 
     @overload
@@ -478,7 +472,6 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
 
         for registry_index, updated in updates:
             obj._agentsets[registry_index] = updated
-        obj._recompute_ids()
         return obj
 
     @overload
@@ -532,8 +525,6 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
         indices.sort(reverse=True)
         for idx in indices:
             obj._agentsets.pop(idx)
-        # Recompute ids cache
-        obj._recompute_ids()
         return obj
 
     def shuffle(self, inplace: bool = False) -> Self:
@@ -554,39 +545,6 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
             for agentset in obj._agentsets
         ]
         return obj
-
-    def _check_ids_presence(self, other: list[AgentSet]) -> pl.DataFrame:
-        """Check if the IDs of the agents to be added are unique.
-
-        Parameters
-        ----------
-        other : list[AgentSet]
-            The AgentSets to check.
-
-        Returns
-        -------
-        pl.DataFrame
-            A DataFrame with the unique IDs and a boolean column indicating if they are present.
-        """
-        presence_df = pl.DataFrame(
-            data={"unique_id": self._ids, "present": True},
-            schema={"unique_id": pl.UInt64, "present": pl.Boolean},
-        )
-        for agentset in other:
-            new_ids = pl.Series(agentset.index, dtype=pl.UInt64)
-            presence_df = pl.concat(
-                [
-                    presence_df,
-                    (
-                        new_ids.is_in(presence_df["unique_id"])
-                        .to_frame("present")
-                        .with_columns(unique_id=new_ids)
-                        .select(["unique_id", "present"])
-                    ),
-                ]
-            )
-        presence_df = presence_df.slice(self._ids.len())
-        return presence_df
 
     def _check_agentsets_presence(self, other: list[AgentSet]) -> pl.Series:
         """Check if the agent sets to be added are already present in the AgentSetRegistry.
@@ -610,21 +568,6 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
         return pl.Series(
             [agentset in other_set for agentset in self._agentsets], dtype=pl.Boolean
         )
-
-    def _recompute_ids(self) -> None:
-        """Rebuild the registry-level `unique_id` cache from current AgentSets.
-
-        Ensures `self._ids` stays a `pl.UInt64` Series and empty when no sets.
-        """
-        if self._agentsets:
-            cols = [pl.Series(s.index) for s in self._agentsets]
-            self._ids = (
-                pl.concat(cols)
-                if cols
-                else pl.Series(name="unique_id", dtype=pl.UInt64)
-            )
-        else:
-            self._ids = pl.Series(name="unique_id", dtype=pl.UInt64)
 
     def _resolve_selector(self, selector: AgentSetSelector = None) -> list[AgentSet]:
         """Resolve a selector (instance/type/name or collection) to a list of AgentSets."""
@@ -716,7 +659,10 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
     @property
     def ids(self) -> pl.Series:
         """Public view of all agent unique_id values across contained sets."""
-        return self._ids
+        return pl.concat(
+            [pl.Series(name="unique_id", dtype=pl.UInt64)]
+            + [pl.Series(s.index) for s in self._agentsets]
+        )
 
     @overload
     def __getitem__(self, key: int) -> AgentSet: ...
