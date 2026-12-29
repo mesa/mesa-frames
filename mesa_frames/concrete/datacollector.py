@@ -84,6 +84,8 @@ class DataCollector:
         self._time: float | None = None
         self._batch = 0  # Counts the collections at the same model time
         self._n_files = {"model": 0, "agent": 0}
+        self._seen_columns: set[str] = set()  # Columns that an agent set has had
+        self._agent_types: dict[str, Any] = {}  # Of the collected columns
 
         taken = {"time", "seed", "batch", "agent_set", "unique_id"}
         if clash := taken & {*self._reporters["model"], *self._reporters["agent"]}:
@@ -108,7 +110,16 @@ class DataCollector:
         return ":".join(map(str, [seed.entropy, *seed.spawn_key]))
 
     def collect(self) -> None:
-        """Collect the data now."""
+        """Collect the data now.
+
+        Raises
+        ------
+        KeyError
+            If no agent set has ever had a column that is reported by name.
+        TypeError
+            If a column of the agent data gets values of another kind than before,
+            such as text after numbers.
+        """
         if self._time != self._model.time:
             self._time, self._batch = self._model.time, 0
         run = [
@@ -127,6 +138,9 @@ class DataCollector:
                     name = pl.lit(agentset.name).alias("agent_set")
                     frames.append(("agent", agents.select(*run, name, pl.all())))
             self._check_columns_exist()
+            self._agent_types = self._check_types(
+                [frame for kind, frame in frames if kind == "agent"]
+            )
         # Only now, so that an error in a reporter leaves no half collection
         for kind, frame in frames:
             self._frames[kind].append(frame)
@@ -155,13 +169,41 @@ class DataCollector:
         }
 
     def _check_columns_exist(self) -> None:
-        """Raise if no set has a reported column, unless one has no columns yet."""
+        """Raise if no set ever had a reported column, unless one has no columns yet."""
         columns = [agentset.df.columns for agentset in self._model.sets]
+        self._seen_columns.update(*columns)
         if any(len(names) == 1 for names in columns):
             return
         for reporter in self._reporters["agent"].values():
-            if isinstance(reporter, str) and not any(reporter in c for c in columns):
+            if isinstance(reporter, str) and reporter not in self._seen_columns:
                 raise KeyError(f"No agent set has a column '{reporter}'.")
+
+    def _check_types(self, frames: list[pl.DataFrame]) -> dict[str, Any]:
+        """Return the types of the agent columns, or raise if they don't go together.
+
+        Without this, ``data`` would turn numbers into text.
+        """
+
+        def family(dtype: Any) -> object:
+            if dtype.is_numeric():
+                return "number"
+            if dtype in (pl.String, pl.Categorical, pl.Enum):
+                return "text"
+            return dtype.base_type()
+
+        types = dict(self._agent_types)
+        for frame in frames:
+            for name in self._reporters["agent"]:
+                dtype = frame.schema[name]
+                if dtype == pl.Null:  # A set without this column
+                    continue
+                first = types.setdefault(name, dtype)
+                if family(first) != family(dtype):
+                    raise TypeError(
+                        f"The agent data '{name}' has values of type {first}, "
+                        f"not {dtype}."
+                    )
+        return types
 
     def conditional_collect(self) -> None:
         """Collect the data if the trigger returns True."""

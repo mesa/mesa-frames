@@ -182,3 +182,44 @@ def test_column_that_changes_type(model: Model):
     collector.collect()
     run_and_collect(model, collector, 1)
     assert collector.data["model"]["half"].to_list() == [None, 0.5]
+
+
+def test_column_of_a_removed_set(model: Model):
+    collector = DataCollector(model, agent_reporters=REPORTERS["agent_reporters"])
+    collector.collect()
+    model.sets.remove("sheep")  # The only set with wool
+    collector.collect()
+    last = collector.data["agent"].filter(batch=1)
+    assert last["agent_set"].to_list() == ["wolves"] * 3
+    assert last["wool"].to_list() == [None] * 3
+    model.sets.remove("wolves")
+    collector.collect()  # No sets left
+    assert len(collector.data["agent"]) == 8
+
+
+def test_sets_with_different_types_in_a_column(model: Model):
+    goats = Animals(model, "goats")
+    goats.add({"energy": ["high"]})
+    model.sets.add(goats)
+    collector = DataCollector(model, agent_reporters={"energy": "energy"})
+    with pytest.raises(TypeError, match="'energy' has values of type Int64"):
+        collector.collect()
+    assert collector.data["agent"].is_empty()
+
+
+def test_column_that_changes_to_text_between_collections(model: Model):
+    collector = DataCollector(model, agent_reporters={"energy": "energy"})
+    collector.collect()
+    model.sets["wolves"]["energy"] = "high"
+    model.sets["sheep"]["energy"] = "low"
+    with pytest.raises(TypeError, match="'energy' has values of type Int64"):
+        collector.collect()
+    assert len(collector.data["agent"]) == 5
+
+
+def test_integers_and_floats_go_together(model: Model):
+    collector = DataCollector(model, agent_reporters={"energy": "energy"})
+    collector.collect()
+    model.sets["wolves"]["energy"] = 0.5
+    collector.collect()
+    assert collector.data["agent"]["energy"].dtype == pl.Float64
