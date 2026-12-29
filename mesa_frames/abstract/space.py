@@ -241,13 +241,12 @@ class Space(CopyMixin, DataFrameMixin):
                 raise ValueError("Some agents in agents1 are not in the space")
             if self._srs_contains(ids0, ids1).any():
                 raise ValueError("Some agents are present in both agents0 and agents1")
+            if ids0.n_unique() != len(ids0) or ids1.n_unique() != len(ids1):
+                raise ValueError("Some agents are present multiple times")
         obj = self._get_obj(inplace)
-        agents0_df = obj._df_get_masked_df(
-            obj._agents, index_cols="agent_id", mask=ids0
-        )
-        agents1_df = obj._df_get_masked_df(
-            obj._agents, index_cols="agent_id", mask=ids1
-        )
+        # In the order of the ids, so that each agent gets the place of its own partner
+        agents0_df = obj._df_reindex(obj._agents, ids0, "agent_id")
+        agents1_df = obj._df_reindex(obj._agents, ids1, "agent_id")
         agents0_df = obj._df_set_index(agents0_df, "agent_id", ids1)
         agents1_df = obj._df_set_index(agents1_df, "agent_id", ids0)
         obj._agents = obj._df_combine_first(
@@ -1375,10 +1374,13 @@ class AbstractGrid(AbstractDiscreteSpace):
 
         # If radius is a sequence, get the maximum radius (we will drop unnecessary neighbors later, time-efficient but memory-inefficient)
         if isinstance(radius, ArrayLike):
-            radius_srs = self._srs_constructor(radius, name="radius")
-            radius_df = self._srs_to_df(radius_srs)
+            radius_srs = self._srs_constructor(radius, name="max_radius")
+            centers_df = self._df_concat(
+                [pos_df, self._srs_to_df(radius_srs)], how="horizontal"
+            )
             max_radius = radius_srs.max()
         else:
+            centers_df = pos_df
             max_radius = radius
 
         range_df = self._srs_to_df(
@@ -1461,8 +1463,20 @@ class AbstractGrid(AbstractDiscreteSpace):
                 [neighbors_df, in_between_df], how="vertical"
             )
 
+        if self._torus:
+            # Offsets that wrap around to the same cell count once, at their smallest radius.
+            # Those that wrap around to the center are not neighbors.
+            neighbors_df = self._df_with_columns(
+                neighbors_df,
+                data=self.torus_adj(neighbors_df[self._pos_col_names]),
+                new_columns=self._pos_col_names,
+            )
+            neighbors_df = self._df_drop_duplicates(
+                neighbors_df.sort("radius", maintain_order=True), self._pos_col_names
+            ).filter(pl.any_horizontal(pl.col(self._pos_col_names) != 0))
+
         neighbors_df = self._df_join(
-            neighbors_df, pos_df, how="cross", suffix="_center"
+            neighbors_df, centers_df, how="cross", suffix="_center"
         )
 
         center_df = self._df_rename_columns(
@@ -1482,17 +1496,6 @@ class AbstractGrid(AbstractDiscreteSpace):
 
         # If radius is a sequence, filter unnecessary neighbors
         if isinstance(radius, ArrayLike):
-            radius_df = self._df_rename_columns(
-                self._df_concat([pos_df, radius_df], how="horizontal"),
-                self._pos_col_names + ["radius"],
-                self._center_col_names + ["max_radius"],
-            )
-
-            neighbors_df = self._df_join(
-                neighbors_df,
-                radius_df,
-                on=self._center_col_names,
-            )
             neighbors_df = self._df_get_masked_df(
                 neighbors_df, mask=neighbors_df["radius"] <= neighbors_df["max_radius"]
             )
@@ -1505,8 +1508,6 @@ class AbstractGrid(AbstractDiscreteSpace):
                 data=self.torus_adj(neighbors_df[self._pos_col_names]),
                 new_columns=self._pos_col_names,
             )
-            # Remove duplicates
-            neighbors_df = self._df_drop_duplicates(neighbors_df, self._pos_col_names)
 
         # Filter out-of-bound neighbors
         mask = self._df_all(
@@ -1577,20 +1578,15 @@ class AbstractGrid(AbstractDiscreteSpace):
         if self.torus:
             raise ValueError("This method is only valid for non-torus grids")
         pos_df = self._get_df_coords(pos, check_bounds=False)
-        out_of_bounds = self._df_all(
-            self._df_or(
-                pos_df < 0,
-                self._df_ge(
-                    pos_df,
-                    self._dimensions,
-                    axis="columns",
-                    index_cols=self._pos_col_names,
-                ),
+        in_bounds = self._df_all(
+            self._df_and(
+                pos_df >= 0,
+                self._df_lt(pos_df, self._dimensions, axis="columns"),
             ),
             name="out_of_bounds",
         )
         return self._df_concat(
-            objs=[pos_df, self._srs_to_df(out_of_bounds)], how="horizontal"
+            objs=[pos_df, self._srs_to_df(~in_bounds)], how="horizontal"
         )
 
     def remove_agents(
@@ -1714,14 +1710,8 @@ class AbstractGrid(AbstractDiscreteSpace):
                 (-1, 1),  # North-West
                 (0, 1),  # North-East
             ]
-            in_between = [
-                (-1, -1),  # East -> South-East
-                (0, 1),  # South-West -> West
-                (-1, 0),  # South-East -> South-West
-                (1, 1),  # West -> North-West
-                (1, 0),  # North-West -> North-East
-                (0, -1),  # North-East -> East
-            ]
+            # Steps along the ring, from each direction towards the next one
+            in_between = [(0, -1), (-1, 0), (-1, 1), (0, 1), (1, 0), (1, -1)]
             df = self._df_constructor(data=directions, columns=self._pos_col_names)
             self._in_between_offsets = self._df_with_columns(
                 df,
@@ -1865,21 +1855,11 @@ class AbstractGrid(AbstractDiscreteSpace):
                 isinstance(b_contained, bool) and not b_contained
             ):
                 raise ValueError("Some agents are not present in the model")
-
-            # Check if there is enough capacity
-            if self._capacity:
-                # If len(agents) > remaining_capacity + len(agents that will move)
-                if len(agents) > self.remaining_capacity + len(
-                    self._df_get_masked_df(
-                        self._agents,
-                        index_cols="agent_id",
-                        mask=agents,
-                    )
-                ):
-                    raise ValueError("Not enough capacity in the space for all agents")
+            if agents.n_unique() != len(agents):
+                raise ValueError("Some agents are present multiple times")
 
         # Place or move agents (checking that capacity is respected)
-        pos_df = self._get_df_coords(pos)
+        pos_df = self.torus_adj(pos) if self._torus else self._get_df_coords(pos)
         agents_df = self._srs_to_df(agents)
 
         if __debug__:
