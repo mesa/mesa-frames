@@ -41,15 +41,17 @@ Here's a comparison between mesa-frames and mesa:
             # Active agents are changed to wealthy agents
             self.select(self.wealth > 0)
 
-            # Receiving agents are sampled (only native expressions currently supported)
+            # Receiving agents are sampled, with a seed from the model's generator
             other_agents = self.df.sample(
-                n=len(self.active_agents), with_replacement=True
+                n=len(self.active_agents),
+                with_replacement=True,
+                seed=self.random.integers(2**31),
             )
 
             # Wealth of wealthy is decreased by 1
             self["active", "wealth"] -= 1
 
-            # Compute the income of the other agents (only native expressions currently supported)
+            # Compute the income per agent, because an agent can receive more than once
             new_wealth = other_agents.group_by("unique_id").len()
 
             # Add the income to the other agents
@@ -64,10 +66,9 @@ Here's a comparison between mesa-frames and mesa:
         def give_money(self):
             # Verify agent has some wealth
             if self.wealth > 0:
-                other_agent = self.random.choice(self.model.sets)
-                if other_agent is not None:
-                    other_agent.wealth += 1
-                    self.wealth -= 1
+                other_agent = self.random.choice(self.model.agents)
+                other_agent.wealth += 1
+                self.wealth -= 1
     ```
 
 As you can see, while in mesa you should iterate through all the agents' steps in the model class, here you execute the method once for all agents.
@@ -88,12 +89,17 @@ If you're familiar with mesa, this guide will help you understand the key differ
         def __init__(self, n, model):
             super().__init__(model)
             self += pl.DataFrame({
-                "wealth": pl.ones(n)
+                "wealth": pl.ones(n, eager=True)
                 })
+
         def step(self):
-            givers = self.wealth > 0
-            receivers = self.df.sample(n=len(self.active_agents), with_replacement=True)
-            self[givers, "wealth"] -= 1
+            self.select(self.wealth > 0)
+            receivers = self.df.sample(
+                n=len(self.active_agents),
+                with_replacement=True,
+                seed=self.random.integers(2**31),
+            )
+            self["active", "wealth"] -= 1
             new_wealth = receivers.group_by("unique_id").len()
             self[new_wealth["unique_id"], "wealth"] += new_wealth["len"]
     ```
@@ -101,21 +107,21 @@ If you're familiar with mesa, this guide will help you understand the key differ
 === "mesa"
 
     ```python
-    class MoneyAgent(Agent):
-        def __init__(self, unique_id, model):
-            super().__init__(unique_id, model)
+    class MoneyAgent(mesa.Agent):
+        def __init__(self, model):
+            super().__init__(model)
             self.wealth = 1
 
         def step(self):
             if self.wealth > 0:
-                other_agent = self.random.choice(self.model.schedule.agents)
+                other_agent = self.random.choice(self.model.agents)
                 other_agent.wealth += 1
                 self.wealth -= 1
     ```
 
 ### Model Structure 🏗️
 
-- mesa: Models manage individual agents and use a scheduler.
+- mesa: Models manage individual agents and activate them one by one.
 - mesa-frames: Models manage AgentSets and directly control the simulation flow.
 
 === "mesa-frames"
@@ -134,16 +140,13 @@ If you're familiar with mesa, this guide will help you understand the key differ
 === "mesa"
 
     ```python
-    class MoneyModel(Model):
+    class MoneyModel(mesa.Model):
         def __init__(self, N):
-            self.num_agents = N
-            self.schedule = RandomActivation(self)
-            for i in range(self.num_agents):
-                a = MoneyAgent(i, self)
-                self.schedule.add(a)
+            super().__init__()
+            MoneyAgent.create_agents(self, N)
 
         def step(self):
-            self.schedule.step()
+            self.agents.shuffle_do("step")
     ```
 
 ### From Imperative Code to Behavioral Rules 💭
@@ -194,7 +197,7 @@ Behavioral rule: a node activates if the number of active neighbors ≥ its thre
                     (pl.col("active") | (pl.col("k_active") >= pl.col("theta")))
                     .alias("active")
                 )
-                .drop(["k_active", "dst"])
+                .drop("k_active")
             )
     ```
 

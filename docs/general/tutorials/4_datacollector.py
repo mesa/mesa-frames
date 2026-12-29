@@ -35,7 +35,11 @@ class MoneyAgents(AgentSet):
 
     def step(self) -> None:
         self.select(self.wealth > 0)
-        receivers = self.df.sample(n=len(self.active_agents), with_replacement=True)
+        receivers = self.df.sample(
+            n=len(self.active_agents),
+            with_replacement=True,
+            seed=self.random.integers(2**31),
+        )
         self["active", "wealth"] -= 1
         income = receivers.group_by("unique_id").len()
         self[income["unique_id"], "wealth"] += income["len"]
@@ -94,7 +98,6 @@ Switch the storage to `csv` and provide a folder path. Files are written as `mod
 # %%
 import os
 
-os.makedirs("./data_csv", exist_ok=True)
 model_csv = MoneyModel(1000)
 model_csv.dc = DataCollector(
     model=model_csv,
@@ -107,7 +110,7 @@ model_csv.dc = DataCollector(
     },
     storage="csv",  # saving as csv
     storage_uri="./data_csv",
-    trigger=lambda m: m._steps % 2 == 0,
+    trigger=lambda m: m.steps % 2 == 0,
     reset_memory=True,
 )
 model_csv.run(10)
@@ -120,7 +123,6 @@ os.listdir("./data_csv")
 Use `parquet` for columnar output."""
 
 # %%
-os.makedirs("./data_parquet", exist_ok=True)
 model_parq = MoneyModel(1000)
 model_parq.dc = DataCollector(
     model=model_parq,
@@ -133,7 +135,7 @@ model_parq.dc = DataCollector(
     },
     storage="parquet",  # save as parquet
     storage_uri="data_parquet",
-    trigger=lambda m: m._steps % 2 == 0,
+    trigger=lambda m: m.steps % 2 == 0,
     reset_memory=True,
 )
 model_parq.run(10)
@@ -145,9 +147,9 @@ os.listdir("./data_parquet")
 
 Set AWS credentials via environment variables or your usual config. Then choose `S3-csv` or `S3-parquet` and pass an S3 URI (e.g., `s3://my-bucket/experiments/run-1`).
 
-> **Note:** This cell requires network access & credentials when actually run."""
+This needs network access and credentials, so it isn't run here:
 
-# %%
+```python
 model_s3 = MoneyModel(1000)
 model_s3.dc = DataCollector(
     model=model_s3,
@@ -160,11 +162,12 @@ model_s3.dc = DataCollector(
     },
     storage="S3-csv",  # save as csv in S3
     storage_uri="s3://my-bucket/experiments/run-1",  # change it to required path
-    trigger=lambda m: m._steps % 2 == 0,
+    trigger=lambda m: m.steps % 2 == 0,
     reset_memory=True,
 )
 model_s3.run(10)
 model_s3.dc.flush()
+```"""
 
 # %% [markdown]
 """## Writing to PostgreSQL
@@ -179,6 +182,7 @@ CREATE SCHEMA IF NOT EXISTS public;
 CREATE TABLE IF NOT EXISTS public.model_data (
   step INTEGER,
   seed VARCHAR,
+  batch INTEGER,
   total_wealth BIGINT,
   n_agents INTEGER
 );
@@ -187,23 +191,32 @@ DDL_AGENT = r"""
 CREATE TABLE IF NOT EXISTS public.agent_data (
   step INTEGER,
   seed VARCHAR,
-  unique_id BIGINT,
-  wealth BIGINT
+  batch INTEGER,
+  wealth_MoneyAgents BIGINT
 );
 """
 print(DDL_MODEL)
 print(DDL_AGENT)
 
 # %% [markdown]
-"""After creating the tables (outside this notebook or via a DB connection cell), configure and flush:"""
+"""After creating the tables (outside this notebook or via a DB connection cell), pass the database as `storage_uri`:
 
-# %%
-POSTGRES_URI = "postgresql://user:pass@localhost:5432/mydb"
-m_pg = MoneyModel(300)
-m_pg.dc._storage = "postgresql"
-m_pg.dc._storage_uri = POSTGRES_URI
-m_pg.run(6)
-m_pg.dc.flush()
+```python
+model_pg = MoneyModel(300)
+model_pg.dc = DataCollector(
+    model=model_pg,
+    model_reporters={
+        "total_wealth": lambda m: m.sets["MoneyAgents"].df["wealth"].sum(),
+        "n_agents": lambda m: len(m.sets["MoneyAgents"]),
+    },
+    agent_reporters={"wealth": "wealth"},
+    storage="postgresql",
+    storage_uri="postgresql://user:pass@localhost:5432/mydb",
+    trigger=lambda m: m.steps % 2 == 0,
+)
+model_pg.run(6)
+model_pg.dc.flush()
+```"""
 
 # %% [markdown]
 """## Triggers & Conditional Collection
@@ -214,15 +227,19 @@ You can always call `collect()` to gather data unconditionally."""
 
 # %%
 m = MoneyModel(100)
-m.dc.trigger = lambda model: model._steps % 3 == 0  # every 3rd step
+m.dc = DataCollector(
+    model=m,
+    model_reporters={"n_agents": lambda m: len(m.sets["MoneyAgents"])},
+    trigger=lambda m: m.steps % 3 == 0,  # every 3rd step
+)
 m.run(10, conditional=True)
 m.dc.data["model"].head()
 
 # %% [markdown]
 """## Troubleshooting
 
-- **ValueError: Please define a storage_uri** — for non-memory backends you must set `_storage_uri`.
-- **Missing columns in table** — check the PostgreSQL error text; create/alter the table to include the columns for your configured `model_reporters` and `agent_reporters`, plus required `step` and `seed`.
+- **ValueError: Please define a storage_uri** — for non-memory backends you must set `storage_uri`.
+- **Missing columns in table** — check the PostgreSQL error text; create/alter the table to include the columns for your configured `model_reporters` and `agent_reporters`, plus the required `step`, `seed` and `batch`.
 - **Permissions/credentials errors** (S3/PostgreSQL) — ensure correct IAM/credentials or database permissions."""
 
 # %% [markdown]

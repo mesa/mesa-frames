@@ -23,7 +23,12 @@ Minimal example
     import polars as pl
 
     class P(AgentSet):
-        pass
+        def __init__(self, model):
+            super().__init__(model)
+            self.add(pl.DataFrame({'x': [1, 2]}))
+
+        def step(self):
+            self.model.space.move_to_available(self)
 
     class M(Model):
         def __init__(self):
@@ -33,7 +38,7 @@ Minimal example
             self.space.place_to_empty(self.sets)
 
     m = M()
-    m.space.move_to_available(m.sets)
+    m.step()
 
 
 API reference

@@ -9,7 +9,7 @@ Quick intro
 ``DataCollector`` samples model- and agent-level columns over time and returns cleaned DataFrames suitable for analysis. Typical patterns:
 
 - Provide ``model_reporters`` (callables producing scalars) and ``agent_reporters`` (column selectors or callables that operate on an AgentSet).
-- Call ``collector.collect(model)`` inside the model step or use built-in integration if the model calls the collector automatically.
+- Call ``collector.collect()`` inside the model step, or ``collector.conditional_collect()`` to collect only when the ``trigger`` returns ``True``.
 
 Minimal example
 ---------------
@@ -22,17 +22,24 @@ Minimal example
     class P(AgentSet):
         def __init__(self, model):
             super().__init__(model)
-            self.add(pl.DataFrame({'x': [1,2]}))
+            self.add(pl.DataFrame({'x': [1, 2]}))
+
+        def step(self):
+            self['x'] += 1
 
     class M(Model):
         def __init__(self):
             super().__init__()
             self.sets += P(self)
-            self.dc = DataCollector(model_reporters={'count': lambda m: len(m.sets['P'])},
-                                    agent_reporters='x')
+            self.dc = DataCollector(
+                self,
+                model_reporters={'count': lambda m: len(m.sets['P'])},
+                agent_reporters={'x': 'x'},
+            )
 
     m = M()
     m.dc.collect()
+    m.dc.data['agent']
 
 API reference
 -------------

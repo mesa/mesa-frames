@@ -14,13 +14,10 @@ Example:
 class MoneyAgents(AgentSet):
     def __init__(self, n: int, model: Model):
         super().__init__(model)
-        self.initial_wealth = pl.ones(n)
-        self += pl.DataFrame({
-            "wealth": self.initial_wealth
-        })
+        self += pl.DataFrame({"wealth": pl.ones(n, eager=True)})
 
     def step(self):
-        self["wealth"] = self["wealth"] + self.random.integers(n)
+        self["wealth"] += self.random.integers(0, 10, size=len(self))
 ```
 
 You can access the underlying DataFrame where agents are stored with `self.df`. This allows you to use DataFrame methods like `self.df.sample` or `self.df.group_by("wealth")` and more.
@@ -52,6 +49,7 @@ class EcosystemModel(Model):
 mesa-frames provides efficient implementations of spatial environments:
 
 - Spatial operations (like moving agents) are vectorized for performance
+- Agents removed with `remove` or `discard` also leave the grid; assigning a filtered DataFrame to `df` doesn't do that
 
 Example:
 
@@ -60,7 +58,7 @@ class GridWorld(Model):
     def __init__(self, width, height):
         super().__init__()
         self.space = Grid(self, (width, height))
-        self.sets += AgentSet(100, self)
+        self.sets += MoneyAgents(100, self)
         self.space.place_to_empty(self.sets)
 ```
 

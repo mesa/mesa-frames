@@ -827,3 +827,11 @@ class TestBirthsAndDeathsOnGrid:
         agents.birth_and_place = birth_and_place
         agents.do("birth_and_place")
         assert len(agents) == len(agents.model.space.agents) == 5
+
+
+def test_select_n_follows_the_model_seed():
+    def selected(seed: int) -> list[int]:
+        agents = WealthAgents(Model(seed), list(range(100)))
+        return agents.select(n=10).active_agents["wealth"].to_list()
+
+    assert selected(1) == selected(1) != selected(2)

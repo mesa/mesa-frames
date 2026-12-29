@@ -28,7 +28,7 @@ Minimal example
         def __init__(self):
             super().__init__()
             self.sets += People(self)
-            self.dc = DataCollector(model_reporters={'avg_wealth': lambda m: m.sets['People'].df['wealth'].mean()})
+            self.dc = DataCollector(self, model_reporters={'avg_wealth': lambda m: m.sets['People'].df['wealth'].mean()})
 
     m = MyModel()
     m.step()

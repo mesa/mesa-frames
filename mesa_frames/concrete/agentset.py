@@ -435,7 +435,9 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             mask = mask & obj._get_bool_mask(filter_func(obj))
         if n is not None:
             mask = (obj._df["unique_id"]).is_in(
-                obj._df.filter(mask).sample(n)["unique_id"]
+                obj._df.filter(mask).sample(
+                    n, seed=obj.random.integers(np.iinfo(np.int32).max)
+                )["unique_id"]
             )
         if negate:
             mask = mask.not_()
