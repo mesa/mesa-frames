@@ -9,7 +9,7 @@ Quick intro
 ``DataCollector`` samples model- and agent-level columns over time and returns them as DataFrames. Typical patterns:
 
 - Provide ``model_reporters`` (callables producing scalars) and ``agent_reporters`` (names of columns, or callables that take an AgentSet and return a Series).
-- Call ``collector.collect()`` inside the model step, or ``collector.conditional_collect()`` to collect only when the ``trigger`` returns ``True``.
+- Call ``collector.collect()`` inside the model step. With a ``trigger``, it collects only when the trigger returns ``True``, unless you pass ``force=True``.
 
 Minimal example
 ---------------
@@ -56,7 +56,6 @@ API reference
 
             DataCollector.__init__
             DataCollector.collect
-            DataCollector.conditional_collect
             DataCollector.flush
             DataCollector.data
 

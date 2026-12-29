@@ -61,7 +61,8 @@ class DataCollector:
             function is called for each set, and can return None to skip a set. Agents
             of sets that don't have a column get a missing value.
         trigger : Callable[[Any], bool] | None
-            A function of the model that says if ``conditional_collect`` collects.
+            A function of the model that says if ``collect`` collects. Without one,
+            it always does.
         storage : Literal["memory", "csv", "parquet"]
             Where ``flush`` writes to. With "memory", read the data from ``data``.
         storage_uri : str | Path | None
@@ -109,8 +110,13 @@ class DataCollector:
         # Seeds spawned from the same one differ only in their spawn key
         return ":".join(map(str, [seed.entropy, *seed.spawn_key]))
 
-    def collect(self) -> None:
-        """Collect the data now.
+    def collect(self, force: bool = False) -> None:
+        """Collect the data now, unless the trigger returns False.
+
+        Parameters
+        ----------
+        force : bool
+            Collect without asking the trigger, for example at the end of a run.
 
         Raises
         ------
@@ -120,6 +126,8 @@ class DataCollector:
             If a column of the agent data gets values of another kind than before,
             such as text after numbers.
         """
+        if not (force or self._trigger is None or self._trigger(self._model)):
+            return
         if self._time != self._model.time:
             self._time, self._batch = self._model.time, 0
         run = [
@@ -204,13 +212,6 @@ class DataCollector:
                         f"not {dtype}."
                     )
         return types
-
-    def conditional_collect(self) -> None:
-        """Collect the data if the trigger returns True."""
-        if self._trigger is None:
-            raise ValueError("There is no trigger. Set one, or use collect().")
-        if self._trigger(self._model):
-            self.collect()
 
     @property
     def data(self) -> dict[str, pl.DataFrame]:

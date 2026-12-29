@@ -84,14 +84,14 @@ def test_batch_counts_collections_at_the_same_time(model: Model):
     ]
 
 
-def test_conditional_collect(model: Model):
+def test_trigger(model: Model):
     collector = DataCollector(model, trigger=lambda m: m.time % 2 == 0, **REPORTERS)
-    for _ in range(4):
+    for _ in range(3):
         model.run_for(1)
-        collector.conditional_collect()
-    assert collector.data["model"]["time"].to_list() == [2.0, 4.0]
-    with pytest.raises(ValueError, match="no trigger"):
-        DataCollector(model, **REPORTERS).conditional_collect()
+        collector.collect()
+    assert collector.data["model"]["time"].to_list() == [2.0]
+    collector.collect(force=True)  # The last step, which the trigger skips
+    assert collector.data["model"]["time"].to_list() == [2.0, 3.0]
 
 
 @pytest.mark.parametrize("storage", ["csv", "parquet"])

@@ -92,14 +92,14 @@ pl.read_parquet(folder / "agent_*.parquet").shape
 
 ## Collecting now and then
 
-Agent data gets large: a row for each agent, each time. Pass a `trigger` and call `conditional_collect()` to collect only when the trigger returns True."""
+Agent data gets large: a row for each agent, each time. Pass a `trigger`, and `collect()` only collects when it returns True. Use `collect(force=True)` to collect anyway."""
 
 
 # %%
 class SparseModel(MoneyModel):
     def step(self) -> None:
         self.sets.do("step")
-        self.dc.conditional_collect()
+        self.dc.collect()
 
 
 model = SparseModel(1000, rng=42, trigger=lambda m: m.time % 5 == 0)
