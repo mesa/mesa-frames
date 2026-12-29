@@ -1,160 +1,111 @@
-<!-- markdownlint-disable MD033 -->
-<p align="center">
-    <img src="https://raw.githubusercontent.com/mesa/mesa/main/docs/images/mesa_logo.png" alt="Mesa logo" width="96">
-</p>
+# mesa-frames
 
-<h1 align="center">mesa-frames</h1>
+[![CI](https://github.com/mesa/mesa-frames/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/mesa/mesa-frames/actions/workflows/build.yml) [![PyPI](https://img.shields.io/pypi/v/mesa-frames.svg)](https://pypi.org/project/mesa-frames/) [![Chat](https://img.shields.io/matrix/project-mesa:matrix.org?label=chat&logo=Matrix)](https://matrix.to/#/#project-mesa:matrix.org)
 
-<div align="center">
-<table>
-<tr>
-<td align="right"><strong>CI/CD</strong></td>
-<td><a href="https://github.com/mesa/mesa-frames/actions/workflows/build.yml"><img src="https://github.com/mesa/mesa-frames/actions/workflows/build.yml/badge.svg?branch=main" alt="CI Checks"></a> <a href="https://app.codecov.io/gh/mesa/mesa-frames"><img src="https://codecov.io/gh/mesa/mesa-frames/branch/main/graph/badge.svg" alt="codecov"></a></td>
-</tr>
-<tr>
-<td align="right"><strong>Package</strong></td>
-<td><a href="https://pypi.org/project/mesa-frames/"><img src="https://img.shields.io/pypi/v/mesa-frames.svg?logo=pypi&label=PyPI&logoColor=gold" alt="PyPI - Version"></a> <a href="https://pypi.org/project/mesa-frames/"><img src="https://img.shields.io/pypi/dm/mesa-frames.svg?color=blue&label=Downloads&logo=pypi&logoColor=gold" alt="PyPI - Downloads"></a> <a href="https://pypi.org/project/mesa-frames/"><img src="https://img.shields.io/pypi/pyversions/mesa-frames.svg?logo=python&label=Python&logoColor=gold" alt="PyPI - Python Version"></a></td>
-</tr>
-<tr>
-<td align="right"><strong>Meta</strong></td>
-<td><a href="https://docs.astral.sh/ruff/"><img src="https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/astral-sh/ruff/main/assets/badge/v2.json" alt="linting - Ruff"></a> <a href="https://docs.astral.sh/ruff/formatter/"><img src="https://img.shields.io/badge/formatter-Ruff-0f172a?logo=ruff&logoColor=white" alt="formatter - Ruff"></a> <a href="https://github.com/pypa/hatch"><img src="https://img.shields.io/badge/%F0%9F%A5%9A-Hatch-4051b5.svg" alt="Hatch project"></a> <a href="https://github.com/astral-sh/uv"><img src="https://img.shields.io/badge/managed%20with-uv-5a4fcf?logo=uv&logoColor=white" alt="Managed with uv"></a></td>
-</tr>
-<tr>
-<td align="right"><strong>Chat</strong></td>
-<td><a href="https://matrix.to/#/#project-mesa:matrix.org"><img src="https://img.shields.io/matrix/project-mesa:matrix.org?label=chat&logo=Matrix" alt="chat"></a></td>
-</tr>
-</table>
-</div>
-<!-- markdownlint-enable MD033 -->
+mesa-frames is a Python library for agent-based models with many simple agents. It stores each type of agent as one [Polars](https://docs.pola.rs/) DataFrame, a row per agent, and you write behaviour as operations on whole columns instead of a `step()` per agent.
 
----
+It is a sibling of [Mesa](https://github.com/mesa/mesa), not a plug-in for it: the ideas are the same (a `Model`, sets of agents, a grid, a data collector), but it does not import Mesa, and Mesa models, spaces and visualisation do not work with it. You rewrite a model to use it.
 
-## Scale Mesa beyond its limits
+## Should you use it?
 
-Classic [Mesa](https://github.com/mesa/mesa) stores each agent as a Python object, which quickly becomes a bottleneck at scale.
-**mesa-frames** reimagines agent storage using **Polars DataFrames**, so agents live in a columnar store rather than the Python heap.
+Use it if you have tens of thousands of agents or more, they fall into a few types, and most of them do the same thing at the same time.
 
-You keep the Mesa-style `Model` / `AgentSet` structure, but updates are vectorized and memory-efficient.
+Use [Mesa](https://github.com/mesa/mesa) if:
 
-### Why it matters
+- your model has a few thousand agents or fewer: Mesa is easier to write, and often just as fast or faster;
+- agents must act one after another, each seeing what the previous one did;
+- you need networks, continuous space, event scheduling or interactive visualisation, which mesa-frames does not have.
 
-- ⚡ **10× faster** bulk updates on 10k+ agents ([see Benchmarks](#benchmarks))
-- 📊 **Columnar execution** via [Polars](https://docs.pola.rs/): [SIMD](https://en.wikipedia.org/wiki/Single_instruction,_multiple_data) ops, multi-core support
-- 🔄 **Declarative logic**: agent rules as transformations, not Python loops
-- 🚀 **Roadmap**: Lazy queries and GPU support for even faster models
+**Updating everyone at once is a different model, not only a faster one.** In the wealth model below, with 1,000 agents and 200 steps, 41% of agents end up with nothing when all act at once (mesa-frames), against 46% when they act in turn (Mesa). Check that your conclusions survive the change.
 
----
-
-## Who is it for?
-
-- Researchers needing to scale to **tens or hundreds of thousands of agents**
-- Users whose agent logic can be written as **vectorized, set-based operations**
-
-❌ **Not a good fit if:** your model depends on strict per-agent sequencing, complex non-vectorizable methods, or fine-grained identity tracking.
-
----
-
-## Why DataFrames?
-
-DataFrames enable SIMD and columnar operations that are far more efficient than Python loops.
-mesa-frames currently uses **Polars** as its backend.
-
-| Feature | mesa (classic) | mesa-frames |
-| ------- | -------------- | ----------- |
-| Storage | Python objects | Polars DataFrame |
-| Updates | Loops | Vectorized ops |
-| Memory overhead | High | Low |
-| Max agents (practical) | ~10^3 | ~10^6+ |
-
----
-
-## Benchmarks
-
-[![Reproduce Benchmarks](https://img.shields.io/badge/Reproduce%20Benchmarks-📊-orange?style=for-the-badge)](https://github.com/mesa/mesa-frames/blob/main/benchmarks/README.md)
-
-**mesa-frames consistently outperforms classic Mesa across both toy and canonical ABMs.**
-
-In the Boltzmann model, it maintains near-constant runtimes even as agent count rises, achieving **up to 10× faster execution** at scale.
-
-In the more computation-intensive Sugarscape model, **mesa-frames roughly halves total runtime**.
-
-We still have room to optimize performance further (see [Roadmap](#roadmap)).
-
-<!-- mkdocs-benchmark-plots-start -->
-![Benchmark: Boltzmann Wealth](docs/general/plots/benchmarks/boltzmann_runtime_dark.svg)
-
-![Benchmark: Sugarscape IG](docs/general/plots/benchmarks/sugarscape_runtime_dark.svg)
-<!-- mkdocs-benchmark-plots-end -->
-
----
-
-## Quick Start
-
-[![Explore the Tutorials](https://img.shields.io/badge/Explore%20the%20Tutorials-📚-blue?style=for-the-badge)](/mesa-frames/tutorials/2_introductory_tutorial/)
-
-1. **Install**
+## Install
 
 ```bash
-   pip install mesa-frames
+pip install mesa-frames
 ```
 
-Or for development:
+Python 3.11 or newer.
 
-```bash
-git clone https://github.com/mesa/mesa-frames.git
-cd mesa-frames
-uv sync --all-extras
+## Example
+
+Every agent starts with one coin. Each step, everyone who has a coin gives one to a random agent.
+
+```python
+import polars as pl
+from mesa_frames import AgentSet, DataCollector, Model
+
+
+class MoneyAgents(AgentSet):
+    def __init__(self, n, model):
+        super().__init__(model)
+        self += pl.DataFrame({"wealth": [1] * n})
+
+    def step(self):
+        givers = self.df.filter(pl.col("wealth") > 0)["unique_id"]
+        receivers = self.random.choice(self.df["unique_id"], size=len(givers))
+        # An agent can receive several coins, so add them up first
+        income = pl.DataFrame({"unique_id": receivers}).group_by("unique_id").len()
+        self[givers, "wealth"] -= 1
+        self[income["unique_id"], "wealth"] += income["len"]
+
+
+class MoneyModel(Model):
+    def __init__(self, n, seed=None):
+        super().__init__(seed)
+        self.sets += MoneyAgents(n, self)
+        self.datacollector = DataCollector(
+            self,
+            model_reporters={
+                "broke": lambda m: (m.sets["MoneyAgents"].df["wealth"] == 0).sum()
+            },
+        )
+
+    def step(self):
+        self.sets.do("step")
+        self.datacollector.collect()
+
+
+model = MoneyModel(10_000, seed=42)
+for _ in range(100):
+    model.step()
+
+print(model.datacollector.data["model"].select("step", "broke").tail(3))
 ```
 
-1. **Create a model**
+Use `self.random` (a NumPy generator) for all randomness. Polars methods such as `df.sample()` do not use the model's seed unless you pass one.
 
-   ```python
-   from mesa_frames import AgentSet, Model
-   import polars as pl
+## Speed
 
-   class MoneyAgents(AgentSet):
-       def __init__(self, n: int, model: Model):
-           super().__init__(model)
-           self += pl.DataFrame({"wealth": pl.ones(n, eager=True)})
+Milliseconds per step, lower is better:
 
-       def give_money(self):
-           self.select(self.wealth > 0)
-           other_agents = self.df.sample(
-               n=len(self.active_agents),
-               with_replacement=True,
-               seed=self.random.integers(2**31),
-           )
-           self["active", "wealth"] -= 1
-           new_wealth = other_agents.group_by("unique_id").len()
-           self[new_wealth, "wealth"] += new_wealth["len"]
+| Model | Agents | Mesa 3.5.5 | mesa-frames |
+| ----- | -----: | ---------: | ----------: |
+| Wealth (the example above) | 10,000 | 5.0 | 6.3 |
+| | 100,000 | 76 | 21 |
+| | 1,000,000 | 1,100 | 250 |
+| Sugarscape (the example in this repository) | 10,000 | 63 | 115 |
+| | 100,000 | 850 | 680 |
+| | 1,000,000 | 10,000 | 8,100 |
 
-       def step(self):
-           self.do("give_money")
+mesa-frames overtakes Mesa at roughly 14,000 agents in the wealth model and 50,000 in Sugarscape; below that, Mesa is faster. How you write a model matters more: replacing whole columns with `self.df = self.df.with_columns(...)`, computed with NumPy or Numba, takes 1.3 ms for the wealth model and 45 ms for Sugarscape at 100,000 agents. Mesa 4's experimental `AgentColumn` is about as fast as that in the wealth model (1.2 ms), but not in Sugarscape (910 ms).
 
-   class MoneyModel(Model):
-       def __init__(self, N: int, seed: int | None = None):
-           super().__init__(seed)
-           self.sets += MoneyAgents(N, self)
+Measured on a laptop (i7-12700H, Python 3.13, Polars 1.36.1) with other programs running, so differences below about 20% mean nothing. The [scripts, raw results and other models](https://github.com/mesa/mesa-frames/tree/0.2/release-review/scripts/benchmarks) are available. mesa-frames runs on the CPU; there is no GPU support.
 
-       def step(self):
-           self.sets.do("step")
-   ```
+## Status
 
----
+mesa-frames is in 0.x: minor releases may change the API, and the [changelog](https://github.com/mesa/mesa-frames/blob/main/CHANGELOG.md) says what changed.
 
-## Roadmap
+Known limits:
 
-> Community contributions welcome — see the [full roadmap](mesa-frames/roadmap)
+- A neighbourhood with a radius of 2 or more covers only straight lines from the centre, not the full square or diamond that Mesa uses.
+- `get_neighbors` lists each neighbour once and does not say whose neighbour it is. Use `get_neighborhood` and join it with `space.agents` for that.
+- `DataCollector` can only collect agent data when all sets have the same number of agents.
 
-- Transition to LazyFrames for optimization and GPU support
-- Auto-vectorize existing Mesa models via decorator
-- Increase possible Spaces (Network, Continuous...)
-- Refine the API to align to Mesa
+## Learn more
 
----
+- [Getting started](https://mesa.github.io/mesa-frames/user-guide/0_getting-started/) and [tutorials](https://mesa.github.io/mesa-frames/tutorials/2_introductory_tutorial/)
+- [API reference](https://mesa.github.io/mesa-frames/api/)
+- [Contributing](https://github.com/mesa/mesa-frames/blob/main/CONTRIBUTING.md)
+- Questions: [GitHub Discussions](https://github.com/mesa/mesa-frames/discussions) or [Matrix](https://matrix.to/#/#project-mesa:matrix.org)
 
-## License
-
-Copyright © 2025 Adam Amer, Mesa team and contributors
-
-Licensed under the [Apache License, Version 2.0](https://raw.githubusercontent.com/mesa/mesa-frames/refs/heads/main/LICENSE).
+Licensed under the [Apache License 2.0](https://github.com/mesa/mesa-frames/blob/main/LICENSE).
