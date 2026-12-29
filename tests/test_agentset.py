@@ -749,11 +749,53 @@ class TestMistakes:
         assert wealth_agents["m"].to_list() == [4_000_000_000] * 4
 
     def test_numbers_dont_turn_into_text(self, wealth_agents: WealthAgents):
-        with pytest.raises(TypeError, match="both numbers and text"):
+        with pytest.raises(TypeError, match="not String"):
             wealth_agents.add({"wealth": ["many"]})
-        with pytest.raises(TypeError, match="both numbers and text"):
+        with pytest.raises(TypeError, match="not String"):
             wealth_agents["active", "wealth"] = "many"
         assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4]
+
+    def test_types_are_kept(self):
+        agents = WealthAgents(Model(), [1, 2, 3])
+        level = pl.Enum(["low", "mid", "high"])
+        agents["level"] = pl.Series(["mid", "high", "low"], dtype=level)
+        agents["small"] = pl.Series([1, 2, 3], dtype=pl.Int8)
+        agents.add({"wealth": [4], "level": ["mid"], "small": [4]})
+        agents[[1], "level"] = "high"
+        assert agents.df.schema["level"] == level
+        assert agents.df.schema["small"] == pl.Int8
+        assert agents[pl.col("level") > "low", "wealth"].to_list() == [1, 2, 4]
+        agents["level"] = "low"
+        assert agents.df.schema["level"] == level
+        for wrong in ({"level": ["none"]}, {"small": [1000]}):
+            with pytest.raises(pl.exceptions.InvalidOperationError):
+                agents.add(wrong)
+        agents[[1], "wealth"] = 0.5
+        assert agents["wealth"].to_list() == [0.5, 2, 3, 4]
+
+    def test_values_for_several_columns(self, wealth_agents: WealthAgents):
+        array = np.arange(8).reshape(4, 2)
+        wealth_agents[["x", "y"]] = array
+        assert wealth_agents[["x", "y"]].rows() == [tuple(row) for row in array]
+        with pytest.raises(ValueError, match="several columns"):
+            wealth_agents[["x", "y"]] = pl.Series([1, 2, 3, 4])
+        with pytest.raises(ValueError, match="another order"):
+            wealth_agents[["x"]] = wealth_agents.df.reverse()
+
+    def test_empty_mask(self, wealth_agents: WealthAgents):
+        nobody = wealth_agents["unique_id"].filter(wealth_agents["wealth"] > 9)
+        assert wealth_agents[nobody]["wealth"].to_list() == []
+        wealth_agents.remove("all")
+        assert wealth_agents[wealth_agents["wealth"] > 1].columns == ["wealth"]
+
+    def test_missing_id_in_mask(self, wealth_agents: WealthAgents):
+        with pytest.raises(ValueError, match="missing"):
+            wealth_agents.get("wealth", mask=pl.Series([1, None]))
+
+    def test_attribute_cant_hide_a_new_column(self, wealth_agents: WealthAgents):
+        wealth_agents.age = 5
+        with pytest.raises(AttributeError, match="age"):
+            wealth_agents["age"] = 1
 
     def test_ids_cant_be_changed(self, wealth_agents: WealthAgents):
         with pytest.raises(ValueError, match="can't be changed"):

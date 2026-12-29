@@ -39,6 +39,8 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
                 )
             if agentset.model is not self.model:
                 raise ValueError(f"'{agentset.name}' belongs to another model.")
+        if pl.concat([self.ids] + [s.index for s in new]).is_duplicated().any():
+            raise ValueError("Some agents are in another set already, as in a copy.")
         for agentset in new:
             # Number the names, so that they are unique
             names, base, i = set(self.keys()), agentset.name, 0
@@ -111,6 +113,8 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
             return default
 
     def remove(self, sets: AgentSetSelector) -> Self:
+        if sets is None:
+            raise TypeError("Say which agent sets to remove.")
         selected = self._resolve_selector(sets)
         if self.model._space is not None and self is self.model.sets:
             self.model.space.remove_agents(selected)
@@ -146,6 +150,11 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
                 raise KeyError(f"Agent set '{name}' not found")
             selected.extend(s for s in found if s not in selected)
         return selected
+
+    def __setitem__(self, key: int | str, value: AgentSet) -> None:
+        # Python calls this for ``model.sets["People"] += agents``
+        if value is not self[key]:
+            raise TypeError("Use add() and remove() to change the agent sets.")
 
     def __iter__(self) -> Iterator[AgentSet]:
         return iter(self._agentsets)

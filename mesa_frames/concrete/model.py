@@ -156,6 +156,13 @@ class Model:
         """End the run after the current step. The model can't run again."""
         self._stopped = True
 
+    def __getstate__(self) -> dict:
+        # A copy made during a step isn't running itself
+        return self.__dict__ | {"_running": False}
+
+    def __copy__(self) -> None:
+        raise TypeError("Use copy.deepcopy(): a shallow copy would share its agents.")
+
     def _new_ids(self, n: int) -> pl.Series:
         """Return ``n`` ids that no agent in this model has had."""
         first, self._next_id = self._next_id, self._next_id + n
@@ -178,10 +185,9 @@ class Model:
         try:
             return self._sets
         except AttributeError:
-            if __debug__:  # Only execute in non-optimized mode
-                raise RuntimeError(
-                    "You haven't called super().__init__() in your model. Make sure to call it in your __init__ method."
-                )
+            raise RuntimeError(
+                "You haven't called super().__init__() in your model. Make sure to call it in your __init__ method."
+            ) from None
 
     @sets.setter
     def sets(self, sets: AgentSetRegistry) -> None:

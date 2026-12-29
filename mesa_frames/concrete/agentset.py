@@ -176,18 +176,21 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             columns = {attr_names: values}
         elif isinstance(values, pl.DataFrame):
             columns = {name: values[name] for name in attr_names}
-        elif (
-            isinstance(values, Collection)
-            and not isinstance(values, str)
-            and len(attr_names) == len(values)
-        ):
+        elif isinstance(values, np.ndarray) and values.ndim == 2:
+            columns = dict(zip(attr_names, values.T, strict=True))
+        elif isinstance(values, (list, tuple)) and len(values) == len(attr_names):
             columns = dict(zip(attr_names, values))
+        elif isinstance(values, Collection) and not isinstance(values, str):
+            raise ValueError(
+                "For several columns, use a DataFrame, a list with the values of each "
+                "column, or one value for all."
+            )
         else:
             columns = dict.fromkeys(attr_names, values)
         if "unique_id" in columns:
             raise ValueError("The unique_id of agents can't be changed.")
 
-        if self._df.width == 1 and len(self) == 0:
+        if self._df.width == 1 and len(self) == 0 and mask is None:
             # A new set: these values are the first agents
             new_agents = pl.DataFrame()
             for name, value in columns.items():
@@ -196,9 +199,24 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             return self.add(new_agents)
 
         masked_df = self._get_masked_df(mask)
+        if (
+            isinstance(values, pl.DataFrame)
+            and "unique_id" in values.columns
+            and not values["unique_id"].equals(masked_df["unique_id"])
+        ):
+            raise ValueError("The values are for other agents, or in another order.")
         masked_df = masked_df.with_columns(
             self._to_column(name, value, len(masked_df))
             for name, value in columns.items()
+        )
+        # Text stays a category
+        masked_df = masked_df.cast(
+            {
+                name: dtype
+                for name, dtype in self._df.schema.items()
+                if dtype in (pl.Enum, pl.Categorical)
+                and masked_df.schema[name] == pl.String
+            }
         )
         if mask is not None:
             b_mask = self._get_bool_mask(mask)
@@ -229,13 +247,26 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
 
     @staticmethod
     def _concat(old: pl.DataFrame, new: pl.DataFrame) -> pl.DataFrame:
-        """Put two parts of the agents below each other."""
-        df = pl.concat([old, new], how="diagonal_relaxed")
-        for part in (old, new):
-            for name, dtype in part.schema.items():
-                if dtype.is_numeric() and df.schema[name] == pl.String:
-                    raise TypeError(f"'{name}' can't have both numbers and text.")
-        return df
+        """Put two parts of the agents below each other, with the types of ``old``.
+
+        Integers become floats if needed, but nothing else changes type.
+        """
+        casts = {}
+        for name, dtype in new.schema.items():
+            have = old.schema.get(name, dtype)
+            same_kind = have.base_type() == dtype.base_type()
+            if have == dtype or pl.Null in (have, dtype):
+                continue
+            if (
+                (have.is_integer() and dtype.is_integer())
+                or (have.is_float() and dtype.is_numeric())
+                or (have in (pl.Enum, pl.Categorical) and dtype == pl.String)
+                or (same_kind and not have.is_nested())
+            ):
+                casts[name] = have
+            elif not same_kind and not (have.is_numeric() and dtype.is_float()):
+                raise TypeError(f"'{name}' has values of type {have}, not {dtype}.")
+        return pl.concat([old, new.cast(casts)], how="diagonal_relaxed")
 
     def select(
         self,
@@ -306,6 +337,8 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
                     f"The mask has {len(mask)} values for {len(self)} agents."
                 )
             return mask.fill_null(False)
+        if mask.null_count():
+            raise ValueError("Some ids in the mask are missing.")
         if len(mask) > 0 and not mask.dtype.is_integer():
             raise TypeError(f"A mask has booleans or agent ids, not {mask.dtype}.")
         return mask.cast(pl.Int64)
@@ -335,6 +368,10 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             raise AttributeError(
                 f"'{name}' is a column. Use agents['{name}'] = ... to change it."
             )
+        if name == "_df" and (hidden := self.__dict__.keys() & set(value.columns)):
+            raise AttributeError(
+                f"The attributes {sorted(hidden)} would hide the columns with that name."
+            )
         super().__setattr__(name, value)
 
     def __getattr__(self, key: str) -> Any:
@@ -363,13 +400,13 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         if not new.equals(old, check_dtypes=True):
             if new.dtype != pl.Int64:
                 raise TypeError(f"unique_id must be Int64, not {new.dtype}.")
-            if new.n_unique() != len(new):
-                raise ValueError("Some agents are in the DataFrame more than once.")
             if new.null_count() or not new.is_in(old.implode()).all():
                 raise ValueError(
                     "The DataFrame has agents that are not in this AgentSet. "
                     "Add new agents with add(), which gives them an id."
                 )
+            if new.n_unique() != len(new):
+                raise ValueError("Some agents are in the DataFrame more than once.")
             # The selection follows the agents, and removed agents leave the grid
             active = old.filter(self._mask)
             if len(new) < len(old):

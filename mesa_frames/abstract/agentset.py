@@ -257,11 +257,10 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
 
     @abstractmethod
     def __getattr__(self, name: str) -> Any:
-        if __debug__:  # Only execute in non-optimized mode
-            if name == "_df":
-                raise AttributeError(
-                    "The _df attribute is not set. You probably forgot to call super().__init__ in the __init__ method."
-                )
+        if name == "_df":
+            raise AttributeError(
+                "The _df attribute is not set. You probably forgot to call super().__init__ in the __init__ method."
+            )
 
     @overload
     def __getitem__(self, key: str | tuple[AgentMask, str]) -> Series | DataFrame: ...
@@ -286,12 +285,20 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
         if isinstance(key, tuple):
             return self.get(mask=key[0], attr_names=key[1])
         else:
-            if isinstance(key, str) or (
-                isinstance(key, Collection) and all(isinstance(k, str) for k in key)
-            ):
+            if isinstance(key, str) or self._is_names(key):
                 return self.get(attr_names=key)
             else:
                 return self.get(mask=key)
+
+    @staticmethod
+    def _is_names(key: Any) -> bool:
+        """Whether this is a collection of column names. If it is empty, it is a mask."""
+        return (
+            isinstance(key, Collection)
+            and not isinstance(key, Series)
+            and len(key) > 0
+            and all(isinstance(k, str) for k in key)
+        )
 
     def __contains__(self, agents: int) -> bool:
         """Membership test for an agent id in this set."""
@@ -571,7 +578,7 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
             self.set(attr_names=key, values=values)
             return
 
-        if isinstance(key, Collection) and all(isinstance(k, str) for k in key):
+        if self._is_names(key):
             # Collection of strings are attribute names
             key_set = set(key)
             reserved = key_set & set(mask_literals)

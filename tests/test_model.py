@@ -1,4 +1,4 @@
-from copy import deepcopy
+from copy import copy, deepcopy
 
 import numpy as np
 import pytest
@@ -76,6 +76,19 @@ class TestRunning:
         assert people["age"].to_list() == [4, 5]
 
 
+def test_copy_during_a_step():
+    class Branching(Model):
+        def step(self) -> None:
+            self.branch = deepcopy(self)
+
+    model = Branching()
+    model.run_for(1)
+    model.branch.run_for(1)
+    assert (model.time, model.branch.time) == (1, 2)
+    with pytest.raises(TypeError, match="deepcopy"):
+        copy(model)
+
+
 def test_rng():
     def draw(rng) -> float:
         return Model(rng=rng).rng.random()
@@ -94,11 +107,11 @@ def test_deepcopy_is_independent():
     model.sets += people
     model.space = Grid(model, [2, 2])
     model.space.place_agents(people, [[0, 0], [1, 1]])
-    copy = deepcopy(model)
-    copy.run_for(1)
-    copy.sets["People"].remove([1])
-    assert copy.sets["People"].model is copy.space.model is copy
-    assert len(copy.space.agents) == 1
+    other = deepcopy(model)
+    other.run_for(1)
+    other.sets["People"].remove([1])
+    assert other.sets["People"].model is other.space.model is other
+    assert len(other.space.agents) == 1
     assert people["age"].to_list() == [1, 2]
     assert len(model.space.agents) == 2
     assert model.time == 0

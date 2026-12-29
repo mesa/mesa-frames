@@ -83,7 +83,7 @@ class DataCollector:
         self._frames: dict[str, list[pl.DataFrame]] = {"model": [], "agent": []}
         self._time: float | None = None
         self._batch = 0  # Counts the collections at the same model time
-        self._n_files = 0
+        self._n_files = {"model": 0, "agent": 0}
 
         taken = {"time", "seed", "batch", "agent_set", "unique_id"}
         if clash := taken & {*self._reporters["model"], *self._reporters["agent"]}:
@@ -103,7 +103,9 @@ class DataCollector:
     @property
     def seed(self) -> str:
         """The seed of the model, as text because it can be a very large number."""
-        return str(self._model.rng.bit_generator.seed_seq.entropy)
+        seed = self._model.rng.bit_generator.seed_seq
+        # Seeds spawned from the same one differ only in their spawn key
+        return ":".join(map(str, [seed.entropy, *seed.spawn_key]))
 
     def collect(self) -> None:
         """Collect the data now."""
@@ -207,7 +209,7 @@ class DataCollector:
         for kind, data in self.data.items():
             if data.is_empty():
                 continue
-            path = self._folder / f"{kind}_{self._n_files}.{self._storage}"
+            path = self._folder / f"{kind}_{self._n_files[kind]}.{self._storage}"
             with path.open("xb") as file:  # x: never overwrite
                 try:
                     getattr(data, f"write_{self._storage}")(file)
@@ -216,4 +218,4 @@ class DataCollector:
                     path.unlink()
                     raise
             self._frames[kind] = []
-        self._n_files += 1
+            self._n_files[kind] += 1

@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -140,6 +141,14 @@ def test_failed_flush_keeps_the_data(model: Model, tmp_path: Path):
         collector.flush()
     assert len(collector.data["agent"]) == 5
     assert [f.name for f in tmp_path.iterdir()] == ["model_0.csv"]
+    collector.collect()
+    with pytest.raises(pl.exceptions.ComputeError):
+        collector.flush()  # The same error, and no complaint about model_0
+
+
+def test_spawned_seeds_differ():
+    models = [Model(rng=rng) for rng in np.random.default_rng(5).spawn(2)]
+    assert [DataCollector(model).seed for model in models] == ["5:0", "5:1"]
 
 
 def test_mistakes(model: Model):

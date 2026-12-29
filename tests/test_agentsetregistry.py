@@ -1,5 +1,7 @@
 from copy import deepcopy
 
+from copy import deepcopy
+
 import polars as pl
 import pytest
 
@@ -94,6 +96,8 @@ class TestAgentSetRegistry:
         with pytest.raises(ValueError, match="already present"):
             reg.add([ExampleAgentSetB(fix_model), a2])
         assert len(reg) == 2  # Nothing is added if one of them can't be
+        with pytest.raises(ValueError, match="as in a copy"):
+            reg.add(deepcopy(a1))
         with pytest.raises(ValueError, match="another model"):
             reg.add(ExampleAgentSetB(Model()))
 
@@ -199,6 +203,8 @@ class TestAgentSetRegistry:
         assert all(not isinstance(s, ExampleAgentSetA) for s in reg)
         with pytest.raises(KeyError):
             reg.remove("nonexistent")
+        with pytest.raises(TypeError):
+            reg.remove(None)
         # ids recomputed and not equal to previous total
         assert reg.ids.len() != total_ids
 
@@ -274,6 +280,13 @@ class TestAgentSetRegistry:
         assert len(reg) == original_len - 1
         reg.discard(["missing_name", reg[0]])
         assert len(reg) == original_len - 2
+
+    def test_add_agents_through_registry(self, fix_registry_with_two) -> None:
+        reg = fix_registry_with_two
+        reg["ExampleAgentSetA"] += {"wealth": [5], "age": [50]}
+        assert len(reg[0]) == 5
+        with pytest.raises(TypeError):
+            reg[0] = reg[1]
 
     # Public: ids (property)
     def test_ids(self, fix_registry_with_two: AgentSetRegistry) -> None:
