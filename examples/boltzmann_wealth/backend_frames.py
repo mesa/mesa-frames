@@ -57,7 +57,7 @@ class MoneyAgents(AgentSet):
         recipients = self.df.sample(
             n=len(self.active_agents),
             with_replacement=True,
-            seed=self.random.integers(np.iinfo(np.int32).max),
+            seed=self.rng.integers(np.iinfo(np.int32).max),
         )
         # Combine donor loss (1 per active agent) and recipient gains in a single adjustment.
         gains = recipients.group_by("unique_id").len()
@@ -82,34 +82,20 @@ class MoneyModel(Model):
     def __init__(
         self, agents: int, *, seed: int | None = None, results_dir: Path | None = None
     ) -> None:
-        super().__init__(seed)
+        super().__init__(rng=seed)
         self.sets += MoneyAgents(self, agents)
-        # For benchmarks we frequently call simulate() without providing a results_dir.
-        # Persisting to disk would add unnecessary IO overhead and a missing storage_uri
-        # currently raises in DataCollector validation. Fallback to in-memory collection
-        # when no results_dir is supplied; otherwise write CSV files under results_dir.
-        if results_dir is None:
-            storage = "memory"
-            storage_uri = None
-        else:
-            storage = "csv"
-            storage_uri = str(results_dir)
         self.datacollector = DataCollector(
             model=self,
             model_reporters={
                 "gini": lambda m: gini(m.sets[0].df),
             },
-            storage=storage,
-            storage_uri=storage_uri,
+            storage="memory" if results_dir is None else "csv",
+            storage_uri=results_dir,
         )
 
     def step(self) -> None:
         self.sets.do("step")
         self.datacollector.collect()
-
-    def run(self, steps: int) -> None:
-        for _ in range(steps):
-            self.step()
 
 
 def simulate(
@@ -119,8 +105,7 @@ def simulate(
     results_dir: Path | None = None,
 ) -> FramesSimulationResult:
     model = MoneyModel(agents, seed=seed, results_dir=results_dir)
-    model.run(steps)
-    # collect data from datacollector into memory first
+    model.run_for(steps)
     return FramesSimulationResult(datacollector=model.datacollector)
 
 
@@ -161,7 +146,9 @@ def run(
 
     typer.echo(f"Simulation complete in {perf_counter() - start_time:.2f} seconds")
 
-    model_metrics = result.datacollector.data["model"].select("step", "gini")
+    model_metrics = result.datacollector.data["model"].select(
+        pl.col("time").alias("step"), "gini"
+    )
 
     typer.echo(f"Metrics in the final 5 steps: {model_metrics.tail(5)}")
 

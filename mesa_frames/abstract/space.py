@@ -51,8 +51,7 @@ from __future__ import annotations
 
 from abc import abstractmethod
 from collections.abc import Callable, Collection, Sequence, Sized
-from itertools import product
-from typing import Any, Literal, Self, cast
+from typing import Any, Literal, Self
 from warnings import warn
 
 import numpy as np
@@ -113,7 +112,6 @@ class Space(CopyMixin, DataFrameMixin):
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
         pos: SpaceCoordinate | SpaceCoordinates,
-        inplace: bool = True,
     ) -> Self:
         """Move agents in the Space to the specified coordinates.
 
@@ -125,8 +123,6 @@ class Space(CopyMixin, DataFrameMixin):
             The agents to move
         pos : SpaceCoordinate | SpaceCoordinates
             The coordinates for each agents. The length of the coordinates must match the number of agents.
-        inplace : bool, optional
-            Whether to perform the operation inplace, by default True
 
         Raises
         ------
@@ -140,8 +136,7 @@ class Space(CopyMixin, DataFrameMixin):
         -------
         Self
         """
-        obj = self._get_obj(inplace=inplace)
-        return obj._place_or_move_agents(agents=agents, pos=pos, is_move=True)
+        return self._place_or_move_agents(agents=agents, pos=pos, is_move=True)
 
     def place_agents(
         self,
@@ -151,7 +146,6 @@ class Space(CopyMixin, DataFrameMixin):
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
         pos: SpaceCoordinate | SpaceCoordinates,
-        inplace: bool = True,
     ) -> Self:
         """Place agents in the space according to the specified coordinates. If some agents are already placed, raises a RuntimeWarning.
 
@@ -161,8 +155,6 @@ class Space(CopyMixin, DataFrameMixin):
             The agents to place in the space
         pos : SpaceCoordinate | SpaceCoordinates
             The coordinates for each agents. The length of the coordinates must match the number of agents.
-        inplace : bool, optional
-            Whether to perform the operation inplace, by default True
 
         Returns
         -------
@@ -176,8 +168,7 @@ class Space(CopyMixin, DataFrameMixin):
             - If some agents are not part of the model.
             - If agents is IdsLike and some agents are present multiple times.
         """
-        obj = self._get_obj(inplace=inplace)
-        return obj._place_or_move_agents(agents=agents, pos=pos, is_move=False)
+        return self._place_or_move_agents(agents=agents, pos=pos, is_move=False)
 
     def random_agents(
         self,
@@ -195,7 +186,7 @@ class Space(CopyMixin, DataFrameMixin):
         DataFrame
             A DataFrame with the sampled agents
         """
-        seed = self.random.integers(np.iinfo(np.int32).max)
+        seed = self.rng.integers(np.iinfo(np.int32).max)
         return self._df_sample(self._agents, n=n, seed=int(seed))
 
     def swap_agents(
@@ -210,7 +201,6 @@ class Space(CopyMixin, DataFrameMixin):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
         """Swap the positions of the agents in the space.
 
@@ -222,8 +212,6 @@ class Space(CopyMixin, DataFrameMixin):
             The first set of agents to swap
         agents1 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry]
             The second set of agents to swap
-        inplace : bool, optional
-            Whether to perform the operation inplace, by default True
 
         Returns
         -------
@@ -243,20 +231,19 @@ class Space(CopyMixin, DataFrameMixin):
                 raise ValueError("Some agents are present in both agents0 and agents1")
             if ids0.n_unique() != len(ids0) or ids1.n_unique() != len(ids1):
                 raise ValueError("Some agents are present multiple times")
-        obj = self._get_obj(inplace)
         # In the order of the ids, so that each agent gets the place of its own partner
-        agents0_df = obj._df_reindex(obj._agents, ids0, "agent_id")
-        agents1_df = obj._df_reindex(obj._agents, ids1, "agent_id")
-        agents0_df = obj._df_set_index(agents0_df, "agent_id", ids1)
-        agents1_df = obj._df_set_index(agents1_df, "agent_id", ids0)
-        obj._agents = obj._df_combine_first(
-            agents0_df, obj._agents, index_cols="agent_id"
+        agents0_df = self._df_reindex(self._agents, ids0, "agent_id")
+        agents1_df = self._df_reindex(self._agents, ids1, "agent_id")
+        agents0_df = self._df_set_index(agents0_df, "agent_id", ids1)
+        agents1_df = self._df_set_index(agents1_df, "agent_id", ids0)
+        self._agents = self._df_combine_first(
+            agents0_df, self._agents, index_cols="agent_id"
         )
-        obj._agents = obj._df_combine_first(
-            agents1_df, obj._agents, index_cols="agent_id"
+        self._agents = self._df_combine_first(
+            agents1_df, self._agents, index_cols="agent_id"
         )
 
-        return obj
+        return self
 
     @abstractmethod
     def get_directions(
@@ -285,15 +272,15 @@ class Space(CopyMixin, DataFrameMixin):
 
         Parameters
         ----------
-        pos0 : SpaceCoordinate | SpaceCoordinates | None, optional
+        pos0 : SpaceCoordinate | SpaceCoordinates | None
             The starting positions
-        pos1 : SpaceCoordinate | SpaceCoordinates | None, optional
+        pos1 : SpaceCoordinate | SpaceCoordinates | None
             The ending positions
-        agents0 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None, optional
+        agents0 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None
             The starting agents
-        agents1 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None, optional
+        agents1 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None
             The ending agents
-        normalize : bool, optional
+        normalize : bool
             Whether to normalize the vectors to unit norm. By default False
 
         Returns
@@ -329,13 +316,13 @@ class Space(CopyMixin, DataFrameMixin):
 
         Parameters
         ----------
-        pos0 : SpaceCoordinate | SpaceCoordinates | None, optional
+        pos0 : SpaceCoordinate | SpaceCoordinates | None
             The starting positions
-        pos1 : SpaceCoordinate | SpaceCoordinates | None, optional
+        pos1 : SpaceCoordinate | SpaceCoordinates | None
             The ending positions
-        agents0 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None, optional
+        agents0 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None
             The starting agents
-        agents1 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None, optional
+        agents1 : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None
             The ending agents
 
         Returns
@@ -366,18 +353,21 @@ class Space(CopyMixin, DataFrameMixin):
         ----------
         radius : int | float | Sequence[int] | Sequence[float] | ArrayLike
             The radius(es) of the neighborhood
-        pos : SpaceCoordinate | SpaceCoordinates | None, optional
+        pos : SpaceCoordinate | SpaceCoordinates | None
             The coordinates of the cell to get the neighborhood from, by default None
-        agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None, optional
+        agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None
             The id of the agents to get the neighborhood from, by default None
-        include_center : bool, optional
-            If the center cells or agents should be included in the result, by default False
+        include_center : bool
+            If the agents in the center cell, including the center agent itself, should be
+            included in the result, by default False
 
         Returns
         -------
         DataFrame
-            A dataframe with neighboring agents.
-            The columns with '_center' suffix represent the center agent/position.
+            A row for each pair of a center and a neighboring agent, so an agent that is
+            near two centers is in it twice. ``agent_id`` is the neighbor, the columns
+            with the suffix '_center' are the center, with ``agent_id_center`` if you
+            passed ``agents``.
 
         Raises
         ------
@@ -394,7 +384,6 @@ class Space(CopyMixin, DataFrameMixin):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
         """Move agents to empty cells/positions in the space (cells/positions where there isn't any single agent).
 
@@ -402,8 +391,6 @@ class Space(CopyMixin, DataFrameMixin):
         ----------
         agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry]
             The agents to move to empty cells/positions
-        inplace : bool, optional
-            Whether to perform the operation inplace, by default True
 
         Returns
         -------
@@ -419,7 +406,6 @@ class Space(CopyMixin, DataFrameMixin):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
         """Place agents in empty cells/positions in the space (cells/positions where there isn't any single agent).
 
@@ -427,8 +413,6 @@ class Space(CopyMixin, DataFrameMixin):
         ----------
         agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry]
             The agents to place in empty cells/positions
-        inplace : bool, optional
-            Whether to perform the operation inplace, by default True
 
         Returns
         -------
@@ -463,7 +447,6 @@ class Space(CopyMixin, DataFrameMixin):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
         """Remove agents from the space.
 
@@ -473,8 +456,6 @@ class Space(CopyMixin, DataFrameMixin):
         ----------
         agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry]
             The agents to remove from the space
-        inplace : bool, optional
-            Whether to perform the operation inplace, by default True
 
         Returns
         -------
@@ -491,15 +472,15 @@ class Space(CopyMixin, DataFrameMixin):
         | Collection[AbstractAgentSetRegistry],
     ) -> Series:
         if isinstance(agents, Sized) and len(agents) == 0:
-            return self._srs_constructor([], name="agent_id", dtype="uint64")
+            return self._srs_constructor([], name="agent_id", dtype="int64")
         if isinstance(agents, AbstractAgentSet):
             return self._srs_constructor(
                 self._df_index(agents.df, "unique_id"),
                 name="agent_id",
-                dtype="uint64",
+                dtype="int64",
             )
         elif isinstance(agents, AbstractAgentSetRegistry):
-            return self._srs_constructor(agents.ids, name="agent_id", dtype="uint64")
+            return self._srs_constructor(agents.ids, name="agent_id", dtype="int64")
         elif isinstance(agents, Collection) and (
             isinstance(agents[0], AbstractAgentSet)
             or isinstance(agents[0], AbstractAgentSetRegistry)
@@ -511,18 +492,18 @@ class Space(CopyMixin, DataFrameMixin):
                         self._srs_constructor(
                             self._df_index(a.df, "unique_id"),
                             name="agent_id",
-                            dtype="uint64",
+                            dtype="int64",
                         )
                     )
                 elif isinstance(a, AbstractAgentSetRegistry):
                     ids.append(
-                        self._srs_constructor(a.ids, name="agent_id", dtype="uint64")
+                        self._srs_constructor(a.ids, name="agent_id", dtype="int64")
                     )
             return self._df_concat(ids, ignore_index=True)
         elif isinstance(agents, int):
-            return self._srs_constructor([agents], name="agent_id", dtype="uint64")
+            return self._srs_constructor([agents], name="agent_id", dtype="int64")
         else:  # IDsLike
-            return self._srs_constructor(agents, name="agent_id", dtype="uint64")
+            return self._srs_constructor(agents, name="agent_id", dtype="int64")
 
     @abstractmethod
     def _place_or_move_agents(
@@ -592,14 +573,14 @@ class Space(CopyMixin, DataFrameMixin):
         return self._model
 
     @property
-    def random(self) -> Generator:
+    def rng(self) -> Generator:
         """The model's random number generator.
 
         Returns
         -------
         Generator
         """
-        return self.model.random
+        return self.model.rng
 
 
 class AbstractDiscreteSpace(Space):
@@ -623,7 +604,7 @@ class AbstractDiscreteSpace(Space):
         ----------
         model : mesa_frames.concrete.model.Model
             The model to which the space belongs
-        capacity : int | None, optional
+        capacity : int | None
             The maximum capacity for cells (default is infinite), by default None
         """
         super().__init__(model)
@@ -681,10 +662,8 @@ class AbstractDiscreteSpace(Space):
         | Collection[AbstractAgentSetRegistry]
         | AbstractAgentSet
         | Collection[AbstractAgentSet],
-        inplace: bool = True,
     ) -> Self:
-        obj = self._get_obj(inplace)
-        return obj._place_or_move_agents_to_cells(
+        return self._place_or_move_agents_to_cells(
             agents, cell_type="empty", is_move=True
         )
 
@@ -695,7 +674,6 @@ class AbstractDiscreteSpace(Space):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
         """Move agents to available cells/positions in the space (cells/positions where there is at least one spot available).
 
@@ -703,16 +681,12 @@ class AbstractDiscreteSpace(Space):
         ----------
         agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry]
             The agents to move to available cells/positions
-        inplace : bool, optional
-            Whether to perform the operation inplace, by default True
 
         Returns
         -------
         Self
         """
-        obj = self._get_obj(inplace)
-
-        return obj._place_or_move_agents_to_cells(
+        return self._place_or_move_agents_to_cells(
             agents, cell_type="available", is_move=True
         )
 
@@ -723,11 +697,8 @@ class AbstractDiscreteSpace(Space):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
-        obj = self._get_obj(inplace)
-
-        return obj._place_or_move_agents_to_cells(
+        return self._place_or_move_agents_to_cells(
             agents, cell_type="empty", is_move=False
         )
 
@@ -738,14 +709,12 @@ class AbstractDiscreteSpace(Space):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
-        obj = self._get_obj(inplace)
-        return obj._place_or_move_agents_to_cells(
+        return self._place_or_move_agents_to_cells(
             agents, cell_type="available", is_move=False
         )
 
-    def random_pos(self, n: int) -> DataFrame | pl.DataFrame:
+    def random_pos(self, n: int) -> DataFrame:
         return self.sample_cells(n, cell_type="any", with_replacement=True)
 
     def sample_cells(
@@ -761,11 +730,11 @@ class AbstractDiscreteSpace(Space):
         ----------
         n : int
             The number of cells to sample
-        cell_type : Literal["any", "empty", "available", "full"], optional
+        cell_type : Literal["any", "empty", "available", "full"]
             The type of cells to sample, by default "any"
-        with_replacement : bool, optional
+        with_replacement : bool
             If the sampling should be with replacement, by default True
-        respect_capacity : bool, optional
+        respect_capacity : bool
             If the capacity of the cells should be respected in the sampling.
             This is only relevant if cell_type is "empty" or "available", by default True
 
@@ -787,14 +756,13 @@ class AbstractDiscreteSpace(Space):
             n,
             with_replacement,
             condition=condition,
-            respect_capacity=respect_capacity,
+            respect_capacity=respect_capacity and cell_type in ("empty", "available"),
         )
 
     def set_cells(
         self,
         cells: DataFrame | DiscreteCoordinate | DiscreteCoordinates,
         properties: DataFrame | dict[str, Any] | None = None,
-        inplace: bool = True,
     ) -> Self:
         """Set the properties of the specified cells.
 
@@ -809,44 +777,43 @@ class AbstractDiscreteSpace(Space):
         ----------
         cells : DataFrame | DiscreteCoordinate | DiscreteCoordinates
             The cells to set the properties for. It can contain the coordinates of the cells or both the coordinates and the properties.
-        properties : DataFrame | dict[str, Any] | None, optional
+        properties : DataFrame | dict[str, Any] | None
             The properties of the cells, by default None if the cells argument contains the properties
-        inplace : bool
-            Whether to perform the operation inplace
 
         Returns
         -------
         Self
         """
-        obj = self._get_obj(inplace)
-
         # Convert cells to DataFrame
         if isinstance(cells, DataFrame):
             cells_df = cells
         else:
-            cells_df = obj._get_df_coords(cells)
-        cells_df = obj._df_set_index(cells_df, index_name=obj._pos_col_names)
-
+            cells_df = self._get_df_coords(cells)
         if __debug__:
             if isinstance(cells_df, DataFrame) and any(
-                k not in obj._df_column_names(cells_df) for k in obj._pos_col_names
+                k not in self._df_column_names(cells_df) for k in self._pos_col_names
             ):
                 raise ValueError(
-                    f"The cells DataFrame must have the columns {obj._pos_col_names}"
+                    f"The cells DataFrame must have the columns {self._pos_col_names}"
                 )
 
-        if properties:
-            cells_df = obj._df_constructor(
-                data=properties, index=self._df_index(cells_df, obj._pos_col_names)
+        # Raises if a cell is outside the grid, or wraps it on a torus
+        cells_df = cells_df.with_columns(self._get_df_coords(cells_df))
+        if cells_df.select(self._pos_col_names).is_duplicated().any():
+            raise ValueError("Some cells are present multiple times")
+
+        if properties is not None:
+            cells_df = self._df_constructor(
+                data=properties, index=self._df_index(cells_df, self._pos_col_names)
             )
 
-        if "capacity" in obj._df_column_names(cells_df):
-            obj._cells_capacity = obj._update_capacity_cells(cells_df)
+        if "capacity" in self._df_column_names(cells_df):
+            self._cells_capacity = self._update_capacity_cells(cells_df)
 
-        obj._cells = obj._df_combine_first(
-            cells_df, obj._cells, index_cols=obj._pos_col_names
+        self._cells = self._df_combine_first(
+            cells_df, self._cells, index_cols=self._pos_col_names
         )
-        return obj
+        return self
 
     @abstractmethod
     def get_neighborhood(
@@ -868,11 +835,11 @@ class AbstractDiscreteSpace(Space):
         ----------
         radius : int | float | Sequence[int] | Sequence[float] | ArrayLike
             The radius(es) of the neighborhoods
-        pos : DiscreteCoordinate | DiscreteCoordinates | None, optional
+        pos : DiscreteCoordinate | DiscreteCoordinates | None
             The coordinates of the cell(s) to get the neighborhood from
-        agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry], optional
+        agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry]
             The agent(s) to get the neighborhood from
-        include_center : bool, optional
+        include_center : bool
             If the cell in the center of the neighborhood should be included in the result, by default False
 
         Returns
@@ -880,7 +847,9 @@ class AbstractDiscreteSpace(Space):
         DataFrame
             A dataframe where
              - Columns are called according to the coordinates of the space(['dim_0', 'dim_1', ...] in Grids, ['node_id', 'edge_id'] in Networks)
-             - Rows represent the coordinates of a neighboring cells
+             - Rows represent the pairs of a center and a neighboring cell
+             - ``radius`` is the distance between the two
+             - Columns with the suffix '_center' are the center, with ``agent_id_center`` if you passed ``agents``
         """
         ...
 
@@ -892,7 +861,7 @@ class AbstractDiscreteSpace(Space):
 
         Parameters
         ----------
-        coords : DiscreteCoordinate | DiscreteCoordinates | None, optional
+        coords : DiscreteCoordinate | DiscreteCoordinates | None
             The cells to retrieve. Default is None (all cells retrieved)
 
         Returns
@@ -907,7 +876,7 @@ class AbstractDiscreteSpace(Space):
     def _any_cell_condition(
         self, cap: DiscreteSpaceCapacity
     ) -> BoolSeries | np.ndarray:
-        return self._cells_capacity
+        return np.ones_like(cap, dtype=bool)
 
     @abstractmethod
     def _empty_cell_condition(
@@ -978,14 +947,14 @@ class AbstractDiscreteSpace(Space):
 
         if __debug__:
             # Check ids presence in model using public API
-            b_contained = agents.is_in(self.model.sets.ids)
-            if (isinstance(b_contained, Series) and not b_contained.all()) or (
-                isinstance(b_contained, bool) and not b_contained
-            ):
+            if not agents.is_in(self.model.sets.ids.implode()).all():
                 raise ValueError("Some agents are not in the model")
 
         # Get cells of specified type
-        cells = self.sample_cells(len(agents), cell_type=cell_type)
+        # An empty cell takes one agent, because it isn't empty for the next one
+        cells = self.sample_cells(
+            len(agents), cell_type=cell_type, with_replacement=cell_type != "empty"
+        )
 
         # Place agents
         if is_move:
@@ -1007,9 +976,9 @@ class AbstractDiscreteSpace(Space):
 
         Parameters
         ----------
-        pos : DiscreteCoordinate | DiscreteCoordinates | None, optional
+        pos : DiscreteCoordinate | DiscreteCoordinates | None
             The positions to get the DataFrame from, by default None
-        agents : IdsLike | AbstractAgentSetRegistry | Collection[AbstractAgentSetRegistry] | None, optional
+        agents : IdsLike | AbstractAgentSetRegistry | Collection[AbstractAgentSetRegistry] | None
             The agents to get the DataFrame from, by default None
 
         Returns
@@ -1042,7 +1011,7 @@ class AbstractDiscreteSpace(Space):
             If the sampling should be with replacement
         condition : Callable[[DiscreteSpaceCapacity], BoolSeries | np.ndarray]
             The condition to apply on the capacity
-        respect_capacity : bool, optional
+        respect_capacity : bool
             If the capacity should be respected in the sampling.
             This is only relevant if cell_type is "empty" or "available", by default True
 
@@ -1116,9 +1085,11 @@ class AbstractDiscreteSpace(Space):
         DataFrame
             A DataFrame with the properties of the cells
         """
-        # Fallback, if key (property) is not found in the object,
-        # then it must mean that it's in the _cells dataframe
-        return self._cells[key]
+        if not key.startswith("_") and key in self._cells.columns:
+            return self._cells[key]
+        raise AttributeError(
+            f"'{type(self).__name__}' has no attribute or cell property '{key}'"
+        )
 
     def __setitem__(
         self, cells: DiscreteCoordinates, properties: DataFrame | DataFrameInput
@@ -1132,7 +1103,7 @@ class AbstractDiscreteSpace(Space):
         properties : DataFrame | DataFrameInput
             The properties to set
         """
-        self.set_cells(cells=cells, properties=properties, inplace=True)
+        self.set_cells(cells=cells, properties=properties)
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}\n{str(self.cells)}"
@@ -1143,18 +1114,21 @@ class AbstractDiscreteSpace(Space):
     @property
     def cells(self) -> DataFrame:
         """
-        Obtain the properties and agents of the cells in the grid.
+        Obtain the cells that have properties, with the agents in them.
+
+        A cell with several agents has a row for each of them. Cells whose properties
+        have never been set are not included.
 
         Returns
         -------
         DataFrame
-            A Dataframe with all cells, their properties and their agents
+            A DataFrame with cells, their properties and their agents
         """
         return self.get_cells()
 
     @cells.setter
     def cells(self, df: DataFrame):
-        return self.set_cells(df, inplace=True)
+        return self.set_cells(df)
 
     @property
     def empty_cells(self) -> DataFrame:
@@ -1237,9 +1211,8 @@ class AbstractGrid(AbstractDiscreteSpace):
         GridCapacity  # Storing the remaining capacity of the cells in the grid
     )
     _neighborhood_type: Literal[
-        "moore", "von_neumann", "hexagonal"
+        "moore", "von_neumann", "cross", "hexagonal"
     ]  # The type of neighborhood to consider
-    _offsets: DataFrame  # The offsets to compute the neighborhood of a cell
     _torus: bool  # If the grid is a torus
 
     def __init__(
@@ -1258,12 +1231,17 @@ class AbstractGrid(AbstractDiscreteSpace):
             The model to which the space belongs
         dimensions : Sequence[int]
             The dimensions of the grid
-        torus : bool, optional
+        torus : bool
             If the grid is a torus, by default False
-        capacity : int | None, optional
+        capacity : int | None
             The maximum capacity for cells (default is infinite), by default None
-        neighborhood_type : str, optional
-            The type of neighborhood to consider, by default "moore"
+        neighborhood_type : str
+            Which cells are within a radius, by default "moore":
+
+            - "moore": the square around the center, diagonals included
+            - "von_neumann": the diamond around the center, counted in horizontal and vertical steps
+            - "cross": only straight lines from the center along the axes
+            - "hexagonal": the rings around the center on a hexagonal grid
         """
         super().__init__(model, capacity)
         self._dimensions = dimensions
@@ -1273,7 +1251,7 @@ class AbstractGrid(AbstractDiscreteSpace):
         self._agents = self._df_constructor(
             columns=["agent_id"] + self._pos_col_names,
             index_cols="agent_id",
-            dtypes={"agent_id": "uint64"} | {col: int for col in self._pos_col_names},
+            dtypes={"agent_id": "int64"} | {col: int for col in self._pos_col_names},
         )
 
         cells_df_dtypes = {col: int for col in self._pos_col_names}
@@ -1285,7 +1263,12 @@ class AbstractGrid(AbstractDiscreteSpace):
             index_cols=self._pos_col_names,
             dtypes=cells_df_dtypes,
         )
-        self._offsets = self._compute_offsets(neighborhood_type)
+        if neighborhood_type not in ("moore", "von_neumann", "cross", "hexagonal"):
+            raise ValueError("Invalid neighborhood type specified")
+        if neighborhood_type == "hexagonal" and len(dimensions) != 2:
+            raise ValueError(
+                "Hexagonal neighborhood is only valid for 2-dimensional grids"
+            )
         self._cells_capacity = self._generate_empty_grid(dimensions, capacity)
         self._neighborhood_type = neighborhood_type
 
@@ -1329,15 +1312,19 @@ class AbstractGrid(AbstractDiscreteSpace):
         | Collection[AbstractAgentSetRegistry]
         | None = None,
     ) -> DataFrame:
+        if self._neighborhood_type == "hexagonal":
+            raise NotImplementedError("Distances on hexagonal grids don't exist yet.")
         result = self._calculate_differences(pos0, pos1, agents0, agents1)
         return self._df_norm(result, "distance", True)
 
     def get_neighbors(
         self,
-        radius: int | Sequence[int],
+        radius: int | Sequence[int] | ArrayLike,
         pos: GridCoordinate | GridCoordinates | None = None,
         agents: IdsLike
+        | AbstractAgentSet
         | AbstractAgentSetRegistry
+        | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry]
         | None = None,
         include_center: bool = False,
@@ -1345,210 +1332,114 @@ class AbstractGrid(AbstractDiscreteSpace):
         neighborhood_df = self.get_neighborhood(
             radius=radius, pos=pos, agents=agents, include_center=include_center
         )
-        return self._df_get_masked_df(
-            df=self._agents,
-            index_cols=self._pos_col_names,
-            mask=neighborhood_df,
+        neighbors_df = neighborhood_df.join(
+            self._agents, on=self._pos_col_names, how="inner", maintain_order="left"
         )
+        return neighbors_df.select("agent_id", pl.exclude("agent_id"))
 
     def get_neighborhood(
         self,
         radius: int | Sequence[int] | ArrayLike,
         pos: DiscreteCoordinate | DiscreteCoordinates | None = None,
         agents: IdsLike
+        | AbstractAgentSet
         | AbstractAgentSetRegistry
+        | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry]
         | None = None,
         include_center: bool = False,
     ) -> DataFrame:
-        pos_df = self._get_df_coords(pos, agents)
+        centers_df = self._get_df_coords(pos, agents)
+        if agents is not None:
+            centers_df = centers_df.with_columns(self._get_ids_srs(agents))
+        centers_df = centers_df.rename(lambda col: f"{col}_center")
 
-        if __debug__:
-            if isinstance(radius, ArrayLike):
-                if len(radius) != len(pos_df):
-                    raise ValueError(
-                        "The length of the radius sequence must be equal to the number of positions/agents"
-                    )
-
-        ## Create all possible neighbors by multiplying offsets by the radius and adding original pos
-
-        # If radius is a sequence, get the maximum radius (we will drop unnecessary neighbors later, time-efficient but memory-inefficient)
         if isinstance(radius, ArrayLike):
-            radius_srs = self._srs_constructor(radius, name="max_radius")
-            centers_df = self._df_concat(
-                [pos_df, self._srs_to_df(radius_srs)], how="horizontal"
+            if len(radius) != len(centers_df):
+                raise ValueError(
+                    "The length of the radius sequence must be equal to the number of positions/agents"
+                )
+            max_radius = pl.Series("max_radius", radius, dtype=pl.Int64)
+            offsets_df = self._get_offsets(max_radius.max() or 0, include_center)
+            neighborhood_df = (
+                offsets_df.join(centers_df.with_columns(max_radius), how="cross")
+                .filter(pl.col("radius") <= pl.col("max_radius"))
+                .drop("max_radius")
             )
-            max_radius = radius_srs.max()
         else:
-            centers_df = pos_df
-            max_radius = radius
+            offsets_df = self._get_offsets(radius, include_center)
+            neighborhood_df = offsets_df.join(centers_df, how="cross")
 
-        range_df = self._srs_to_df(
-            self._srs_range(name="radius", start=1, end=max_radius + 1)
-        )
-
-        neighbors_df = self._df_join(
-            self._offsets,
-            range_df,
-            how="cross",
-        )
-
-        neighbors_df = self._df_with_columns(
-            neighbors_df,
-            data=self._df_mul(
-                neighbors_df[self._pos_col_names], neighbors_df["radius"]
-            ),
-            new_columns=self._pos_col_names,
-        )
-
-        if self.neighborhood_type == "hexagonal":
-            # We need to add in-between cells for hexagonal grids
-            # In-between offsets (for every radius k>=2, we need k-1 in-between cells)
-            in_between_cols = ["in_between_dim_0", "in_between_dim_1"]
-
-            in_between_radius_srs = self._srs_constructor(
-                np.repeat(np.arange(1, max_radius + 1), np.arange(0, max_radius)),
-                name="radius",
-            )
-            in_between_radius_df = self._srs_to_df(in_between_radius_srs)
-            in_between_radius_df = self._df_with_columns(
-                in_between_radius_df,
-                self._df_groupby_cumcount(
-                    in_between_radius_df, "radius", name="offset"
-                ),
-                new_columns="offset",
-            )
-
-            in_between_df = self._df_join(
-                self._in_between_offsets,
-                in_between_radius_df,
-                how="cross",
-            )
-
-            # We multiply the radius to get the directional cells
-            in_between_df = self._df_with_columns(
-                in_between_df,
-                data=self._df_mul(
-                    in_between_df[self._pos_col_names], in_between_df["radius"]
-                ),
-                new_columns=self._pos_col_names,
-            )
-            # We multiply the offset (from the directional cells) to get the in-between offset for each radius
-            in_between_df = self._df_with_columns(
-                in_between_df,
-                data=self._df_mul(
-                    in_between_df[in_between_cols], in_between_df["offset"]
-                ),
-                new_columns=in_between_cols,
-            )
-            # We add the in-between offset to the directional cells to obtain the in-between cells
-            in_between_df = self._df_with_columns(
-                in_between_df,
-                data=self._df_add(
-                    in_between_df[self._pos_col_names],
-                    self._df_rename_columns(
-                        in_between_df[in_between_cols],
-                        in_between_cols,
-                        self._pos_col_names,
-                    ),
-                ),
-                new_columns=self._pos_col_names,
-            )
-
-            in_between_df = self._df_drop_columns(
-                in_between_df, in_between_cols + ["offset"]
-            )
-
-            neighbors_df = self._df_concat(
-                [neighbors_df, in_between_df], how="vertical"
-            )
-
+        coords = {
+            col: pl.col(col) + pl.col(f"{col}_center") for col in self._pos_col_names
+        }
         if self._torus:
-            # Offsets that wrap around to the same cell count once, at their smallest radius.
+            return neighborhood_df.with_columns(
+                (coords[col] % size).alias(col)
+                for col, size in zip(self._pos_col_names, self._dimensions)
+            )
+        return neighborhood_df.with_columns(**coords).filter(
+            pl.col(col).is_between(0, size - 1)
+            for col, size in zip(self._pos_col_names, self._dimensions)
+        )
+
+    def _get_offsets(self, max_radius: int, include_center: bool) -> DataFrame:
+        """Return the steps from a center to the cells around it, with their radius.
+
+        Parameters
+        ----------
+        max_radius : int
+            The radius of the neighborhood
+        include_center : bool
+            Whether to include the center itself, with radius 0
+
+        Returns
+        -------
+        DataFrame
+            The coordinates relative to the center and the radius, nearest first
+        """
+        ndim = len(self._dimensions)
+        steps = np.indices((2 * max_radius + 1,) * ndim).reshape(ndim, -1) - max_radius
+        match self._neighborhood_type:
+            case "moore":
+                radius = abs(steps).max(axis=0)
+            case "von_neumann" | "cross":
+                radius = abs(steps).sum(axis=0)
+            case "hexagonal":
+                radius = abs(np.vstack([steps, steps.sum(axis=0)])).max(axis=0)
+        keep = (radius <= max_radius) & (include_center | (radius > 0))
+        if self._neighborhood_type == "cross":
+            keep &= np.count_nonzero(steps, axis=0) <= 1
+
+        offsets_df = pl.DataFrame(
+            dict(zip(self._pos_col_names, steps[:, keep])) | {"radius": radius[keep]},
+            schema_overrides=dict.fromkeys([*self._pos_col_names, "radius"], pl.Int64),
+        ).sort("radius", maintain_order=True)
+        if self._torus:
+            # Steps that wrap around to the same cell count once, at their smallest radius.
             # Those that wrap around to the center are not neighbors.
-            neighbors_df = self._df_with_columns(
-                neighbors_df,
-                data=self.torus_adj(neighbors_df[self._pos_col_names]),
-                new_columns=self._pos_col_names,
+            offsets_df = (
+                offsets_df.with_columns(
+                    pl.col(col) % size
+                    for col, size in zip(self._pos_col_names, self._dimensions)
+                )
+                .unique(self._pos_col_names, keep="first", maintain_order=True)
+                .filter(
+                    (pl.col("radius") == 0)
+                    | pl.any_horizontal(pl.col(self._pos_col_names) != 0)
+                )
             )
-            neighbors_df = self._df_drop_duplicates(
-                neighbors_df.sort("radius", maintain_order=True), self._pos_col_names
-            ).filter(pl.any_horizontal(pl.col(self._pos_col_names) != 0))
-
-        neighbors_df = self._df_join(
-            neighbors_df, centers_df, how="cross", suffix="_center"
-        )
-
-        center_df = self._df_rename_columns(
-            neighbors_df[self._center_col_names],
-            self._center_col_names,
-            self._pos_col_names,
-        )  # We rename the columns to the original names for the addition
-
-        neighbors_df = self._df_with_columns(
-            original_df=neighbors_df,
-            new_columns=self._pos_col_names,
-            data=self._df_add(
-                neighbors_df[self._pos_col_names],
-                center_df,
-            ),
-        )
-
-        # If radius is a sequence, filter unnecessary neighbors
-        if isinstance(radius, ArrayLike):
-            neighbors_df = self._df_get_masked_df(
-                neighbors_df, mask=neighbors_df["radius"] <= neighbors_df["max_radius"]
-            )
-            neighbors_df = self._df_drop_columns(neighbors_df, "max_radius")
-
-        # If torus, "normalize" (take modulo) for out-of-bounds cells
-        if self._torus:
-            neighbors_df = self._df_with_columns(
-                neighbors_df,
-                data=self.torus_adj(neighbors_df[self._pos_col_names]),
-                new_columns=self._pos_col_names,
-            )
-
-        # Filter out-of-bound neighbors
-        mask = self._df_all(
-            self._df_and(
-                self._df_lt(
-                    neighbors_df[self._pos_col_names], self._dimensions, axis="columns"
-                ),
-                neighbors_df >= 0,
-            )
-        )
-        neighbors_df = self._df_get_masked_df(neighbors_df, mask=mask)
-
-        if include_center:
-            center_df = self._df_rename_columns(
-                pos_df, self._pos_col_names, self._center_col_names
-            )
-            pos_df = self._df_with_columns(
-                pos_df,
-                data=0,
-                new_columns="radius",
-            )
-            pos_df = self._df_concat([pos_df, center_df], how="horizontal")
-
-            neighbors_df = self._df_concat(
-                [pos_df, neighbors_df], how="vertical", ignore_index=True
-            )
-
-        return neighbors_df
+        return offsets_df
 
     def get_cells(
         self, coords: GridCoordinate | GridCoordinates | None = None
     ) -> DataFrame:
-        # TODO : Consider whether not outputting the agents at all (fastest),
-        # outputting a single agent per cell (current)
-        # or outputting all agents per cell in a imploded list (slowest, https://stackoverflow.com/a/66018377)
-        if not coords:
-            cells_df = self._cells
-        else:
-            coords_df = self._get_df_coords(pos=coords)
+        cells_df = self._cells
+        if coords is not None:
             cells_df = self._df_get_masked_df(
-                df=self._cells, index_cols=self._pos_col_names, mask=coords_df
+                df=cells_df,
+                index_cols=self._pos_col_names,
+                mask=self._get_df_coords(pos=coords),
             )
         return self._df_join(
             left=cells_df,
@@ -1596,16 +1487,13 @@ class AbstractGrid(AbstractDiscreteSpace):
         | AbstractAgentSetRegistry
         | Collection[AbstractAgentSet]
         | Collection[AbstractAgentSetRegistry],
-        inplace: bool = True,
     ) -> Self:
-        obj = self._get_obj(inplace)
+        agents = self._get_ids_srs(agents)
+        self._cells_capacity = self._update_capacity_agents(agents, operation="removal")
 
-        agents = obj._get_ids_srs(agents)
-        obj._cells_capacity = obj._update_capacity_agents(agents, operation="removal")
+        self._agents = self._df_remove(self._agents, mask=agents, index_cols="agent_id")
 
-        obj._agents = obj._df_remove(obj._agents, mask=agents, index_cols="agent_id")
-
-        return obj
+        return self
 
     def torus_adj(self, pos: GridCoordinate | GridCoordinates) -> DataFrame:
         """Get the toroidal adjusted coordinates of a position.
@@ -1620,9 +1508,10 @@ class AbstractGrid(AbstractDiscreteSpace):
         DataFrame
             The adjusted coordinates
         """
-        df_coords = self._get_df_coords(pos)
-        df_coords = self._df_mod(df_coords, self._dimensions, axis="columns")
-        return df_coords
+        if not self._torus:
+            raise ValueError("This method is only valid for torus grids")
+        df_coords = self._get_df_coords(pos, check_bounds=False)
+        return self._df_mod(df_coords, self._dimensions, axis="columns")
 
     def _calculate_differences(
         self,
@@ -1667,61 +1556,14 @@ class AbstractGrid(AbstractDiscreteSpace):
         pos1_df = self._get_df_coords(pos1, agents1)
         if __debug__ and len(pos0_df) != len(pos1_df):
             raise ValueError("objects must have the same length")
-        return pos1_df - pos0_df
-
-    def _compute_offsets(self, neighborhood_type: str) -> DataFrame:
-        """Generate offsets for the neighborhood.
-
-        Parameters
-        ----------
-        neighborhood_type : str
-            The type of neighborhood to consider
-
-        Returns
-        -------
-        DataFrame
-            A DataFrame with the offsets
-
-        Raises
-        ------
-        ValueError
-            If the neighborhood type is invalid
-        ValueError
-            If the grid has more than 2 dimensions and the neighborhood type is 'hexagonal'
-        """
-        if neighborhood_type == "moore":
-            ranges = [range(-1, 2) for _ in self._dimensions]
-            directions = [d for d in product(*ranges) if any(d)]
-        elif neighborhood_type == "von_neumann":
-            ranges = [range(-1, 2) for _ in self._dimensions]
-            directions = [
-                d for d in product(*ranges) if sum(map(abs, d)) <= 1 and any(d)
-            ]
-        elif neighborhood_type == "hexagonal":
-            if __debug__ and len(self._dimensions) > 2:
-                raise ValueError(
-                    "Hexagonal neighborhood is only valid for 2-dimensional grids"
-                )
-            directions = [
-                (1, 0),  # East
-                (1, -1),  # South-West
-                (0, -1),  # South-East
-                (-1, 0),  # West
-                (-1, 1),  # North-West
-                (0, 1),  # North-East
-            ]
-            # Steps along the ring, from each direction towards the next one
-            in_between = [(0, -1), (-1, 0), (-1, 1), (0, 1), (1, 0), (1, -1)]
-            df = self._df_constructor(data=directions, columns=self._pos_col_names)
-            self._in_between_offsets = self._df_with_columns(
-                df,
-                data=in_between,
-                new_columns=["in_between_dim_0", "in_between_dim_1"],
+        difference = pos1_df - pos0_df
+        if self._torus:
+            # The shortest way, which can be over the edge
+            difference = difference.with_columns(
+                (pl.col(col) + size // 2) % size - size // 2
+                for col, size in zip(self._pos_col_names, self._dimensions)
             )
-            return df
-        else:
-            raise ValueError("Invalid neighborhood type specified")
-        return self._df_constructor(data=directions, columns=self._pos_col_names)
+        return difference
 
     def _get_df_coords(
         self,
@@ -1738,12 +1580,12 @@ class AbstractGrid(AbstractDiscreteSpace):
 
         Parameters
         ----------
-        pos : GridCoordinate | GridCoordinates | None, optional
+        pos : GridCoordinate | GridCoordinates | None
             The positions to get the DataFrame from, by default None
-        agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None, optional
+        agents : IdsLike | AbstractAgentSet | AbstractAgentSetRegistry | Collection[AbstractAgentSet] | Collection[AbstractAgentSetRegistry] | None
             The agents to get the DataFrame from, by default None
-        check_bounds: bool, optional
-            If the positions should be checked for out-of-bounds in non-toroidal grids, by default True
+        check_bounds: bool
+            Whether to raise for positions outside the grid, or wrap them on a torus, by default True
 
         Returns
         -------
@@ -1760,27 +1602,14 @@ class AbstractGrid(AbstractDiscreteSpace):
                 raise ValueError("Neither pos or agents are specified")
             elif pos is not None and agents is not None:
                 raise ValueError("Both pos and agents are specified")
-            # If the grid is non-toroidal, we have to check whether any position is out of bounds
-            if not self.torus and pos is not None and check_bounds:
-                pos = self.out_of_bounds(pos)
-                if pos["out_of_bounds"].any():
-                    raise ValueError(
-                        "If the grid is non-toroidal, every position must be in-bound"
-                    )
             if agents is not None:
                 agents = self._get_ids_srs(agents)
                 # Check ids presence in model
-                b_contained = agents.is_in(self.model.sets.ids)
-                if (isinstance(b_contained, Series) and not b_contained.all()) or (
-                    isinstance(b_contained, bool) and not b_contained
-                ):
+                if not agents.is_in(self.model.sets.ids.implode()).all():
                     raise ValueError("Some agents are not present in the model")
 
                 # Check ids presence in the grid
-                b_contained = self._df_contains(self._agents, "agent_id", agents)
-                if (isinstance(b_contained, Series) and not b_contained.all()) or (
-                    isinstance(b_contained, bool) and not b_contained
-                ):
+                if not self._df_contains(self._agents, "agent_id", agents).all():
                     raise ValueError("Some agents are not placed in the grid")
                 # Check ids are unique
                 agents = pl.Series(agents)
@@ -1792,6 +1621,19 @@ class AbstractGrid(AbstractDiscreteSpace):
             )
             df = self._df_reindex(df, agents, "agent_id")
             return self._df_reset_index(df, index_cols="agent_id", drop=True)
+        if not check_bounds:
+            return self._parse_coords(pos)
+        if self._torus:
+            return self.torus_adj(pos)
+        pos_df = self.out_of_bounds(pos)
+        if pos_df["out_of_bounds"].any():
+            raise ValueError(
+                "If the grid is non-toroidal, every position must be in-bound"
+            )
+        return pos_df.drop("out_of_bounds")
+
+    def _parse_coords(self, pos: GridCoordinate | GridCoordinates) -> DataFrame:
+        """Turn any way to write positions into a DataFrame with a column per dimension."""
         if isinstance(pos, DataFrame):
             return self._df_reset_index(pos[self._pos_col_names], drop=True)
         elif (
@@ -1850,16 +1692,13 @@ class AbstractGrid(AbstractDiscreteSpace):
                     warn("Some agents are already present in the grid", RuntimeWarning)
 
             # Check if agents are present in the model using the public ids
-            b_contained = agents.is_in(self.model.sets.ids)
-            if (isinstance(b_contained, Series) and not b_contained.all()) or (
-                isinstance(b_contained, bool) and not b_contained
-            ):
+            if not agents.is_in(self.model.sets.ids.implode()).all():
                 raise ValueError("Some agents are not present in the model")
             if agents.n_unique() != len(agents):
                 raise ValueError("Some agents are present multiple times")
 
         # Place or move agents (checking that capacity is respected)
-        pos_df = self.torus_adj(pos) if self._torus else self._get_df_coords(pos)
+        pos_df = self._get_df_coords(pos)
         agents_df = self._srs_to_df(agents)
 
         if __debug__:
@@ -1910,14 +1749,16 @@ class AbstractGrid(AbstractDiscreteSpace):
         return self._dimensions
 
     @property
-    def neighborhood_type(self) -> Literal["moore", "von_neumann", "hexagonal"]:
-        """The type of neighborhood to consider (moore, von_neumann, hexagonal).
+    def neighborhood_type(
+        self,
+    ) -> Literal["moore", "von_neumann", "cross", "hexagonal"]:
+        """The type of neighborhood to consider (moore, von_neumann, cross, hexagonal).
 
         It is set uniquely at the creation of the grid.
 
         Returns
         -------
-        Literal['moore', 'von_neumann', 'hexagonal']
+        Literal['moore', 'von_neumann', 'cross', 'hexagonal']
         """
         return self._neighborhood_type
 

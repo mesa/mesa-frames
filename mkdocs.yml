@@ -118,6 +118,7 @@ nav:
   - User Guide:
       - Getting Started: user-guide/0_getting-started.md
       - Classes: user-guide/1_classes.md
+      - Common Patterns: user-guide/2_patterns.md
   - Tutorials:
       - Introductory Tutorial: tutorials/2_introductory_tutorial.ipynb
       - Advanced Tutorial: tutorials/3_advanced_tutorial.ipynb

@@ -1,40 +1,30 @@
 """
-mesa-frames: High-performance extension for the Mesa agent-based modeling framework.
+mesa-frames: agent-based models with many simple agents, stored in Polars DataFrames.
 
-mesa-frames extends the Mesa framework to support complex simulations with thousands
-of agents by storing agents in DataFrames. This approach significantly enhances
-performance and scalability while maintaining a syntax similar to Mesa.
-
-Key Features:
-- Utilizes DataFrame storage for agents, enabling vectorized operations
-- Supports Polars as backend libraries
-- Provides similar syntax to Mesa for ease of transition
-- Allows for vectorized functions when simultaneous activation of agents is possible
-- Implements SIMD processing for optimized simultaneous operations
-- Includes Grid for efficient grid-based spatial modeling
-
-Main Components:
-- AgentSet: Agent set implementation using Polars backend
-- Model: Base model class for mesa-frames
-- Grid: Grid space implementation for spatial modeling
+Main components:
+- AgentSet: all agents of one type, with a row per agent
+- Model: the base class for models
+- Grid: positions of agents, neighbourhoods and properties of cells
+- DataCollector: records data while the model runs
 
 Usage:
-To use mesa-frames, import the necessary components and subclass them as needed:
+    from mesa_frames import AgentSet, Model
 
-    from mesa_frames import AgentSet, Model, Grid
+    class People(AgentSet):
+        def __init__(self, n, model):
+            super().__init__(model)
+            self += {"age": [0] * n}
 
-    class MyAgent(AgentSet):
-        # Define your agent logic here
+        def step(self):
+            self["age"] += 1
 
     class MyModel(Model):
-        def __init__(self, width, height):
-            super().__init__()
-            self.grid = Grid(self, [width, height])
-            # Define your model logic here
+        def __init__(self, n, rng=None):
+            super().__init__(rng=rng)
+            self.sets += People(n, self)
 
-Note: mesa-frames is in early development. API and usage patterns may change.
-
-For more detailed information, refer to the full documentation and API reference.
+    model = MyModel(100, rng=42)
+    model.run_for(10)
 
 Developed by: Project Mesa, Adam Amer
 License: MIT

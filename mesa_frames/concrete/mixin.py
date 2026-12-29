@@ -61,7 +61,6 @@ class PolarsMixin(DataFrameMixin):
     _dtypes_mapping: dict[str, Any] = {
         "int64": pl.Int64,
         "bool": pl.Boolean,
-        "uint64": pl.UInt64,
     }
 
     def _df_add(
@@ -206,7 +205,7 @@ class PolarsMixin(DataFrameMixin):
         column: str,
         values: Collection[Any],
     ) -> pl.Series:
-        return pl.Series("contains", values).is_in(df[column])
+        return pl.Series("contains", values).is_in(df[column].implode())
 
     def _df_div(
         self,
@@ -290,7 +289,7 @@ class PolarsMixin(DataFrameMixin):
             ):
                 return mask
             assert isinstance(index_cols, str)
-            return df[index_cols].is_in(mask)
+            return df[index_cols].is_in(mask.implode())
 
         def bool_mask_from_df(mask: pl.DataFrame) -> pl.Series:
             assert index_cols, list[str]
@@ -632,7 +631,7 @@ class PolarsMixin(DataFrameMixin):
     ) -> pl.Series:
         if not isinstance(values, Collection):
             values = [values]
-        return pl.Series(values).is_in(pl.Series(srs))
+        return pl.Series(values).is_in(pl.Series(srs).implode())
 
     def _srs_range(
         self,

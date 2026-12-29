@@ -1,52 +1,41 @@
 """
 Concrete implementation of the model class for mesa-frames.
 
-This module provides the concrete implementation of the base model class for
-the mesa-frames library. It defines the Model class, which serves as the
-foundation for creating agent-based models using DataFrame-based agent storage.
-
-Classes:
-    Model:
-        The base class for models in the mesa-frames library. This class
-        provides the core functionality for initializing and running
-        agent-based simulations using DataFrame-backed agent sets.
-
-The Model class is designed to be subclassed by users to create specific
-model implementations. It provides the basic structure and methods necessary
-for setting up and running simulations, while leveraging the performance
-benefits of DataFrame-based agent storage.
+The Model class is the base class for models. It holds the agent sets, the space and
+the random number generator, and runs the model. The names are those of Mesa 4.
 
 Usage:
-    To create a custom model, subclass Model and implement the necessary
-    methods:
+    from mesa_frames import AgentSet, Model
 
-    from mesa_frames.concrete.model import Model
-    from mesa_frames.concrete.agentset import AgentSet
+    class People(AgentSet):
+        def __init__(self, n, model):
+            super().__init__(model)
+            self += {"age": [0] * n}
 
-    class MyCustomModel(Model):
-        def __init__(self, num_agents):
-            super().__init__()
-            self.sets += AgentSet(self)
-            # Initialize your model-specific attributes and agent sets
+        def step(self):
+            self["age"] += 1
 
-        def run_model(self):
-            # Implement the logic for a single step of your model
-            for _ in range(10):
-                self.step()
+    class MyModel(Model):
+        def __init__(self, n, rng=None):
+            super().__init__(rng=rng)
+            self.sets += People(n, self)
 
-        # Add any other custom methods for your model
+        def step(self):
+            self.sets.do("step")
 
-For more detailed information on the Model class and its methods, refer to
-the class docstring.
+    model = MyModel(100, rng=42)
+    model.run_for(10)
 """
 
 from __future__ import annotations
 
+import math
 from collections.abc import Sequence
+from copy import deepcopy
 
 import numpy as np
+import polars as pl
 
-from mesa_frames.concrete.agentset import AgentSet
 from mesa_frames.abstract.space import Space
 from mesa_frames.concrete.agentsetregistry import AgentSetRegistry
 
@@ -54,113 +43,123 @@ from mesa_frames.concrete.agentsetregistry import AgentSetRegistry
 class Model:
     """Base class for models in the mesa-frames library.
 
-    This class serves as a foundational structure for creating agent-based models.
-    It includes the basic attributes and methods necessary for initializing and
-    running a simulation model.
-
+    Overload ``step`` with what happens in one step, and run the model with ``run_for``
+    or ``run_until``. The first step is at time 1.
     """
 
-    random: np.random.Generator
-    running: bool
-    _seed: int | Sequence[int]
+    rng: np.random.Generator
     _sets: AgentSetRegistry  # Where the agent sets are stored
-    _space: Space | None  # This will be a Space object
+    _space: Space | None
 
-    def __init__(self, seed: int | Sequence[int] | None = None) -> None:
+    def __init__(
+        self,
+        *,
+        rng: int
+        | np.integer
+        | Sequence[int]
+        | np.random.SeedSequence
+        | np.random.BitGenerator
+        | np.random.Generator
+        | None = None,
+    ) -> None:
         """Create a new model.
 
-        Overload this method with the actual code to
-        start the model. Always start with super().__init__(seed) to initialize the
-        model object properly.
+        Always start your own ``__init__`` with ``super().__init__(rng=rng)``.
 
         Parameters
         ----------
-        seed : int | Sequence[int] | None, optional
-            The seed for the model's generator
+        rng : int | np.integer | Sequence[int] | np.random.SeedSequence | np.random.BitGenerator | np.random.Generator | None
+            The seed of the model, or a generator, of which the model uses a copy.
+            By default, each model gets another seed.
         """
-        self.random = None
-        self.reset_randomizer(seed)
-        self.running = True
-        self.current_id = 0
+        self.rng = np.random.default_rng(deepcopy(rng))
         self._sets = AgentSetRegistry(self)
         self._space = None
-        self._steps = 0
+        self._next_id = 1
+        self._time = 0.0
+        self._next_step = 1.0
+        self._running = False
+        self._stopped = False
 
         self._user_step = self.step
-        self.step = self._wrapped_step
-
-    def _wrapped_step(self) -> None:
-        """Automatically increments step counter and calls user-defined step()."""
-        self._steps += 1
-        self._user_step()
+        self.step = self._called_step
 
     @property
-    def steps(self) -> int:
-        """Get the current step count."""
-        return self._steps
-
-    def reset_randomizer(self, seed: int | Sequence[int] | None) -> None:
-        """Reset the model random number generator.
-
-        Parameters
-        ----------
-        seed : int | Sequence[int] | None
-            A new seed for the RNG; if None, reset using the current seed
-        """
-        if seed is None:
-            seed = np.random.SeedSequence().entropy
-        assert seed is not None
-        self._seed = seed
-        self.random = np.random.default_rng(seed=self._seed)
+    def time(self) -> float:
+        """The current time. It only moves when the model runs."""
+        return self._time
 
     @property
-    def seed(self) -> int | Sequence[int]:
-        """Return the current seed used by the model's random generator.
-
-        Returns
-        -------
-        int | Sequence[int]
-            The seed that initialized the underlying RNG.
-        """
-        return self._seed
-
-    @seed.setter
-    def seed(self, seed: int | Sequence[int] | None) -> None:
-        """Reset the model random generator using a new seed.
-
-        Parameters
-        ----------
-        seed : int | Sequence[int] | None
-            A new seed value; falls back to system entropy when ``None``.
-        """
-        self.reset_randomizer(seed)
-
-    def run_model(self) -> None:
-        """Run the model until the end condition is reached.
-
-        Overload as needed.
-        """
-        while self.running:
-            self.step()
+    def stopped(self) -> bool:
+        """Whether the run has been ended with ``stop()``."""
+        return self._stopped
 
     def step(self) -> None:
-        """Run a single step.
+        """Run a single step. By default, this calls ``step`` of all agent sets.
 
-        The default method calls the step() method of all agents. Overload as needed.
+        Overload this method, but don't call it yourself: use ``run_for(1)``.
         """
-        # Invoke step on all contained AgentSets via the public registry API
         self.sets.do("step")
 
-    @property
-    def steps(self) -> int:
-        """Get the current step count.
+    def _called_step(self) -> None:
+        if not self._running:
+            raise RuntimeError(
+                "Calling model.step() doesn't advance the model. Use model.run_for(1)."
+            )
+        self._user_step()
 
-        Returns
-        -------
-        int
-            The current step count of the model.
+    def run_for(self, duration: float | int) -> None:
+        """Run the model for a duration. ``run_for(10)`` does ten steps.
+
+        Parameters
+        ----------
+        duration : float | int
+            How much time to add to the current time.
         """
-        return self._steps
+        self.run_until(self._time + duration)
+
+    def run_until(self, end_time: float | int) -> None:
+        """Run the model until a time, with a step at each whole number on the way.
+
+        Parameters
+        ----------
+        end_time : float | int
+            The time to stop at. A step at this time is included.
+
+        Raises
+        ------
+        ValueError
+            If ``end_time`` isn't finite, or before the current time.
+        RuntimeError
+            If the model is running already, or has been stopped.
+        """
+        if self._running:
+            raise RuntimeError("The model is already running.")
+        if self._stopped:
+            raise RuntimeError("This model has been stopped. Create a new one.")
+        if not math.isfinite(end_time) or end_time < self._time:
+            raise ValueError(
+                f"Can't run until {end_time}, the time is {self._time} already."
+            )
+        self._running = True
+        try:
+            while self._next_step <= end_time and not self._stopped:
+                self._time = self._next_step
+                self._next_step += 1.0
+                self._user_step()
+            if not self._stopped:
+                self._time = float(end_time)
+        finally:
+            self._running = False
+
+    def stop(self) -> None:
+        """End the run after the current step. The model can't run again."""
+        self._stopped = True
+
+    def _new_ids(self, n: int) -> pl.Series:
+        """Return ``n`` ids that no agent in this model has had."""
+        first, self._next_id = self._next_id, self._next_id + n
+        return pl.int_range(first, self._next_id, dtype=pl.Int64, eager=True)
 
     @property
     def sets(self) -> AgentSetRegistry:
@@ -186,11 +185,9 @@ class Model:
 
     @sets.setter
     def sets(self, sets: AgentSetRegistry) -> None:
-        if __debug__:  # Only execute in non-optimized mode
-            if not isinstance(sets, AgentSetRegistry):
-                raise TypeError("sets must be an instance of AgentSetRegistry")
-
-        self._sets = sets
+        # ``model.sets += agents`` ends up here as well, with the registry itself
+        if sets is not self._sets:
+            raise ValueError("Add agent sets with model.sets.add(), or with +=.")
 
     @property
     def space(self) -> Space:
@@ -206,7 +203,7 @@ class Model:
         ValueError
             If the space has not been set for the model.
         """
-        if not self._space:
+        if self._space is None:
             raise ValueError(
                 "You haven't set the space for the model. Use model.space = your_space"
             )

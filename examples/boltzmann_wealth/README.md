@@ -66,7 +66,7 @@ Each run creates (or uses) a results directory like:
 
 ```text
 examples/boltzmann_wealth/results/20251016_173702/
-  model.csv            # step,gini
+  model_0.csv          # time, seed, batch, gini
   gini_<timestamp>_dark.png (and possibly other theme variants)
 ```
 

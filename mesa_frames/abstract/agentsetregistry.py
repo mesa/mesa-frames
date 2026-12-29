@@ -43,9 +43,8 @@ Attributes and methods of each class are documented in their respective docstrin
 from __future__ import annotations  # PEP 563: postponed evaluation of type annotations
 
 from abc import abstractmethod
-from collections.abc import Callable, Collection, Iterable, Iterator, Sequence
-from contextlib import suppress
-from typing import Any, Literal, Self, overload
+from collections.abc import Collection, Iterator
+from typing import Any, Self, overload
 
 from numpy.random import Generator
 import mesa_frames
@@ -55,8 +54,6 @@ from mesa_frames.types_ import (
 )
 from mesa_frames.types_ import (
     BoolSeries,
-    Index,
-    KeyBy,
     Series,
 )
 
@@ -72,10 +69,10 @@ class AbstractAgentSetRegistry(CopyMixin):
     @abstractmethod
     def __init__(self) -> None: ...
 
+    @abstractmethod
     def discard(
         self,
         sets: AgentSetSelector,
-        inplace: bool = True,
     ) -> Self:
         """Remove AgentSets selected by ``sets``. Ignores missing.
 
@@ -83,57 +80,11 @@ class AbstractAgentSetRegistry(CopyMixin):
         ----------
         sets : AgentSetSelector
             Which AgentSets to remove (instance, type, name, or collection thereof).
-        inplace : bool
-            Whether to remove in place. Defaults to True.
 
         Returns
         -------
         Self
             The updated AbstractAgentSetRegistry.
-        """
-        with suppress(KeyError, ValueError):
-            return self.remove(sets, inplace=inplace)
-        return self._get_obj(inplace)
-
-    @abstractmethod
-    def rename(
-        self,
-        target: (
-            mesa_frames.abstract.agentset.AbstractAgentSet
-            | str
-            | dict[mesa_frames.abstract.agentset.AbstractAgentSet | str, str]
-            | list[tuple[mesa_frames.abstract.agentset.AbstractAgentSet | str, str]]
-        ),
-        new_name: str | None = None,
-        *,
-        on_conflict: Literal["canonicalize", "raise"] = "canonicalize",
-        mode: Literal["atomic", "best_effort"] = "atomic",
-        inplace: bool = True,
-    ) -> Self:
-        """Rename AgentSets in this registry, handling conflicts.
-
-        Parameters
-        ----------
-        target : mesa_frames.abstract.agentset.AbstractAgentSet | str | dict[mesa_frames.abstract.agentset.AbstractAgentSet | str, str] | list[tuple[mesa_frames.abstract.agentset.AbstractAgentSet | str, str]]
-            Single target (instance or existing name) with ``new_name`` provided,
-            or a mapping/sequence of (target, new_name) pairs for batch rename.
-        new_name : str | None
-            New name for single-target rename.
-        on_conflict : Literal["canonicalize", "raise"]
-            When a desired name collides, either canonicalize by appending a
-            numeric suffix (default) or raise ``ValueError``.
-        mode : Literal["atomic", "best_effort"]
-            In "atomic" mode, validate all renames before applying any. In
-            "best_effort" mode, apply what can be applied and skip failures.
-        inplace : bool, optional
-            Whether to perform the rename in place. If False, a renamed copy is
-            returned, by default True.
-
-        Returns
-        -------
-        Self
-            Updated registry (or a renamed copy when ``inplace=False``).
-
         """
         ...
 
@@ -144,7 +95,6 @@ class AbstractAgentSetRegistry(CopyMixin):
             mesa_frames.abstract.agentset.AbstractAgentSet
             | Collection[mesa_frames.abstract.agentset.AbstractAgentSet]
         ),
-        inplace: bool = True,
     ) -> Self:
         """Add AgentSets to the AbstractAgentSetRegistry.
 
@@ -152,8 +102,6 @@ class AbstractAgentSetRegistry(CopyMixin):
         ----------
         sets : mesa_frames.abstract.agentset.AbstractAgentSet | Collection[mesa_frames.abstract.agentset.AbstractAgentSet]
             The AgentSet(s) to add.
-        inplace : bool
-            Whether to add in place. Defaults to True.
 
         Returns
         -------
@@ -200,37 +148,6 @@ class AbstractAgentSetRegistry(CopyMixin):
             Boolean for single selector values; BoolSeries for collections.
         """
 
-    @overload
-    @abstractmethod
-    def do(
-        self,
-        method_name: str,
-        *args: Any,
-        sets: AgentSetSelector | None = None,
-        return_results: Literal[False] = False,
-        inplace: bool = True,
-        key_by: KeyBy = "name",
-        **kwargs: Any,
-    ) -> Self: ...
-
-    @overload
-    @abstractmethod
-    def do(
-        self,
-        method_name: str,
-        *args: Any,
-        sets: AgentSetSelector,
-        return_results: Literal[True],
-        inplace: bool = True,
-        key_by: KeyBy = "name",
-        **kwargs: Any,
-    ) -> (
-        Any
-        | dict[str, Any]
-        | dict[int, Any]
-        | dict[type[mesa_frames.abstract.agentset.AbstractAgentSet], Any]
-    ): ...
-
     @abstractmethod
     def do(
         self,
@@ -238,17 +155,9 @@ class AbstractAgentSetRegistry(CopyMixin):
         *args: Any,
         sets: AgentSetSelector = None,
         return_results: bool = False,
-        inplace: bool = True,
-        key_by: KeyBy = "name",
         **kwargs: Any,
-    ) -> (
-        Self
-        | Any
-        | dict[str, Any]
-        | dict[int, Any]
-        | dict[type[mesa_frames.abstract.agentset.AbstractAgentSet], Any]
-    ):
-        """Invoke a method on the AbstractAgentSetRegistry.
+    ) -> Self | dict[str, Any]:
+        """Call a method on each AgentSet.
 
         Parameters
         ----------
@@ -256,25 +165,22 @@ class AbstractAgentSetRegistry(CopyMixin):
             The name of the method to invoke.
         *args : Any
             Positional arguments to pass to the method
-        sets : AgentSetSelector, optional
+        sets : AgentSetSelector
             Which AgentSets to target (instance, type, name, or collection thereof). Defaults to all.
-        return_results : bool, optional
-            Whether to return per-set results as a dictionary, by default False.
-        inplace : bool, optional
-            Whether the operation should be done inplace, by default True
-        key_by : KeyBy, optional
-            Key domain for the returned mapping when ``return_results`` is True.
-            - "name" (default) → keys are set names (str)
-            - "index" → keys are positional indices (int)
-            - "type" → keys are concrete set classes (type)
+        return_results : bool
+            Whether to return the results in a dictionary by name of the set, by default False.
         **kwargs : Any
             Keyword arguments to pass to the method
 
         Returns
         -------
-        Self | Any | dict[str, Any] | dict[int, Any] | dict[type[mesa_frames.abstract.agentset.AbstractAgentSet], Any]
-            The updated registry, or the method result(s). When ``return_results``
-            is True, returns a dictionary keyed per ``key_by``.
+        Self | dict[str, Any]
+            The registry, or the results of the method.
+
+        Raises
+        ------
+        KeyError
+            If ``sets`` has a name or instance that isn't in the registry.
         """
         ...
 
@@ -330,7 +236,6 @@ class AbstractAgentSetRegistry(CopyMixin):
     def remove(
         self,
         sets: AgentSetSelector,
-        inplace: bool = True,
     ) -> Self:
         """Remove AgentSets from the AbstractAgentSetRegistry.
 
@@ -338,8 +243,6 @@ class AbstractAgentSetRegistry(CopyMixin):
         ----------
         sets : AgentSetSelector
             Which AgentSets to remove (instance, type, name, or collection thereof).
-        inplace : bool, optional
-            Whether to remove the agent in place.
 
         Returns
         -------
@@ -347,87 +250,6 @@ class AbstractAgentSetRegistry(CopyMixin):
             The updated AbstractAgentSetRegistry.
         """
         ...
-
-    @abstractmethod
-    def replace(
-        self,
-        mapping: (
-            dict[int | str, mesa_frames.abstract.agentset.AbstractAgentSet]
-            | list[tuple[int | str, mesa_frames.abstract.agentset.AbstractAgentSet]]
-        ),
-        *,
-        inplace: bool = True,
-        atomic: bool = True,
-    ) -> Self:
-        """Batch assign/replace AgentSets by index or name.
-
-        Parameters
-        ----------
-        mapping : dict[int | str, mesa_frames.abstract.agentset.AbstractAgentSet] | list[tuple[int | str, mesa_frames.abstract.agentset.AbstractAgentSet]]
-            Keys are indices or names to assign; values are AgentSets bound to the same model.
-        inplace : bool, optional
-            Whether to apply on this registry or return a copy, by default True.
-        atomic : bool, optional
-            When True, validates all keys and name invariants before applying any
-            change; either all assignments succeed or none are applied.
-
-        Returns
-        -------
-        Self
-            Updated registry.
-        """
-        ...
-
-    @abstractmethod
-    def shuffle(self, inplace: bool = False) -> Self:
-        """Shuffle the order of AgentSets in the registry.
-
-        Parameters
-        ----------
-        inplace : bool
-            Whether to shuffle in place.
-
-        Returns
-        -------
-        Self
-            A new or updated AbstractAgentSetRegistry.
-        """
-
-    @abstractmethod
-    def sort(
-        self,
-        by: str | Sequence[str],
-        ascending: bool | Sequence[bool] = True,
-        inplace: bool = True,
-        **kwargs,
-    ) -> Self:
-        """
-        Sort the AgentSets in the registry based on the given criteria.
-
-        Parameters
-        ----------
-        by : str | Sequence[str]
-            The attribute(s) to sort by.
-        ascending : bool | Sequence[bool]
-            Whether to sort in ascending order.
-        inplace : bool
-            Whether to sort the agents in place.
-        **kwargs
-            Keyword arguments to pass to the sort
-
-        Returns
-        -------
-        Self
-            A new or updated AbstractAgentSetRegistry.
-        """
-
-    def __add__(
-        self,
-        other: mesa_frames.abstract.agentset.AbstractAgentSet
-        | Collection[mesa_frames.abstract.agentset.AbstractAgentSet],
-    ) -> Self:
-        """Add AgentSets to a new AbstractAgentSetRegistry through the + operator."""
-        return self.add(sets=other, inplace=False)
 
     def __contains__(
         self, sets: mesa_frames.abstract.agentset.AbstractAgentSet
@@ -477,7 +299,7 @@ class AbstractAgentSetRegistry(CopyMixin):
         Self
             The updated AbstractAgentSetRegistry.
         """
-        return self.add(sets=other, inplace=True)
+        return self.add(sets=other)
 
     def __isub__(
         self,
@@ -498,61 +320,7 @@ class AbstractAgentSetRegistry(CopyMixin):
         Self
             The updated AbstractAgentSetRegistry.
         """
-        return self.discard(other, inplace=True)
-
-    def __sub__(
-        self,
-        other: (
-            mesa_frames.abstract.agentset.AbstractAgentSet
-            | Collection[mesa_frames.abstract.agentset.AbstractAgentSet]
-        ),
-    ) -> Self:
-        """Remove AgentSets from a new registry through the - operator.
-
-        Parameters
-        ----------
-        other : mesa_frames.abstract.agentset.AbstractAgentSet | Collection[mesa_frames.abstract.agentset.AbstractAgentSet]
-            The AgentSets to remove.
-
-        Returns
-        -------
-        Self
-            A new AbstractAgentSetRegistry with the removed AgentSets.
-        """
-        return self.discard(other, inplace=False)
-
-    def __setitem__(
-        self,
-        key: int | str,
-        value: mesa_frames.abstract.agentset.AbstractAgentSet,
-    ) -> None:
-        """Assign/replace a single AgentSet at an index or name.
-
-        Mirrors the invariants of ``replace`` for single-key assignment:
-        - Names remain unique across the registry
-        - ``value.model is self.model``
-        - For name keys, the key is authoritative for the assigned set's name
-        - For index keys, collisions on a different entry's name must raise
-        """
-        if value.model is not self.model:
-            raise TypeError("Assigned AgentSet must belong to the same model")
-        if isinstance(key, int):
-            # Delegate to replace() so subclasses centralize invariant handling.
-            self.replace({key: value}, inplace=True, atomic=True)
-            return
-        if isinstance(key, str):
-            for existing in self:
-                if existing.name == key:
-                    self.replace({key: value}, inplace=True, atomic=True)
-                    return
-            value.rename(key, inplace=True)
-            self.add(value, inplace=True)
-            return
-        raise TypeError("Key must be int index or str name")
-
-    @abstractmethod
-    def __getattr__(self, name: str) -> Any | dict[str, Any]:
-        """Fallback for retrieving attributes of the AgentSetRegistry."""
+        return self.discard(other)
 
     @abstractmethod
     def __iter__(self) -> Iterator[mesa_frames.abstract.agentset.AbstractAgentSet]:
@@ -579,47 +347,19 @@ class AbstractAgentSetRegistry(CopyMixin):
         """Get a string representation of the AgentSets in the registry."""
         ...
 
-    def keys(
-        self, *, key_by: KeyBy = "name"
-    ) -> Iterable[str | int | type[mesa_frames.abstract.agentset.AbstractAgentSet]]:
-        """Iterate keys for contained AgentSets (by name|index|type)."""
-        if key_by == "index":
-            yield from range(len(self))
-            return
-        if key_by == "type":
-            for agentset in self:
-                yield type(agentset)
-            return
-        if key_by != "name":
-            raise ValueError("key_by must be 'name'|'index'|'type'")
+    def keys(self) -> Iterator[str]:
+        """Iterate over the names of the AgentSets."""
         for agentset in self:
-            if agentset.name is not None:
-                yield agentset.name
+            yield agentset.name
 
     def items(
-        self, *, key_by: KeyBy = "name"
-    ) -> Iterable[
-        tuple[
-            str | int | type[mesa_frames.abstract.agentset.AbstractAgentSet],
-            mesa_frames.abstract.agentset.AbstractAgentSet,
-        ]
-    ]:
-        """Iterate (key, AgentSet) pairs for contained sets."""
-        if key_by == "index":
-            for idx, agentset in enumerate(self):
-                yield idx, agentset
-            return
-        if key_by == "type":
-            for agentset in self:
-                yield type(agentset), agentset
-            return
-        if key_by != "name":
-            raise ValueError("key_by must be 'name'|'index'|'type'")
+        self,
+    ) -> Iterator[tuple[str, mesa_frames.abstract.agentset.AbstractAgentSet]]:
+        """Iterate over the names and AgentSets."""
         for agentset in self:
-            if agentset.name is not None:
-                yield agentset.name, agentset
+            yield agentset.name, agentset
 
-    def values(self) -> Iterable[mesa_frames.abstract.agentset.AbstractAgentSet]:
+    def values(self) -> Iterator[mesa_frames.abstract.agentset.AbstractAgentSet]:
         """Iterate contained AgentSets (values view)."""
         yield from self
 
@@ -634,14 +374,14 @@ class AbstractAgentSetRegistry(CopyMixin):
         return self._model
 
     @property
-    def random(self) -> Generator:
+    def rng(self) -> Generator:
         """The random number generator of the model.
 
         Returns
         -------
         Generator
         """
-        return self.model.random
+        return self.model.rng
 
     @property
     def space(self) -> mesa_frames.abstract.space.Space | None:

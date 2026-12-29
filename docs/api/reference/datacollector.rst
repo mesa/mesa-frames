@@ -6,9 +6,9 @@ Data Collection
 Quick intro
 -----------
 
-``DataCollector`` samples model- and agent-level columns over time and returns cleaned DataFrames suitable for analysis. Typical patterns:
+``DataCollector`` samples model- and agent-level columns over time and returns them as DataFrames. Typical patterns:
 
-- Provide ``model_reporters`` (callables producing scalars) and ``agent_reporters`` (column selectors or callables that operate on an AgentSet).
+- Provide ``model_reporters`` (callables producing scalars) and ``agent_reporters`` (names of columns, or callables that take an AgentSet and return a Series).
 - Call ``collector.collect()`` inside the model step, or ``collector.conditional_collect()`` to collect only when the ``trigger`` returns ``True``.
 
 Minimal example

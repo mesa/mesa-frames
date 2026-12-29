@@ -4,7 +4,7 @@
 
 mesa-frames is a Python library for agent-based models with many simple agents. It stores each type of agent as one [Polars](https://docs.pola.rs/) DataFrame, a row per agent, and you write behaviour as operations on whole columns instead of a `step()` per agent.
 
-It is a sibling of [Mesa](https://github.com/mesa/mesa), not a plug-in for it: the ideas are the same (a `Model`, sets of agents, a grid, a data collector), but it does not import Mesa, and Mesa models, spaces and visualisation do not work with it. You rewrite a model to use it.
+It is a sibling of [Mesa](https://github.com/mesa/mesa), not a plug-in for it: the ideas are the same (a `Model`, sets of agents, a grid, a data collector), but it does not import Mesa. `Model` has the names of Mesa 4, such as `rng`, `time` and `run_for`, but Mesa models, spaces and visualisation do not work with it. You rewrite a model to use it.
 
 ## Should you use it?
 
@@ -24,7 +24,7 @@ Use [Mesa](https://github.com/mesa/mesa) if:
 pip install mesa-frames
 ```
 
-Python 3.11 or newer.
+Python 3.12 or newer.
 
 ## Example
 
@@ -42,7 +42,7 @@ class MoneyAgents(AgentSet):
 
     def step(self):
         givers = self.df.filter(pl.col("wealth") > 0)["unique_id"]
-        receivers = self.random.choice(self.df["unique_id"], size=len(givers))
+        receivers = self.rng.choice(self.df["unique_id"], size=len(givers))
         # An agent can receive several coins, so add them up first
         income = pl.DataFrame({"unique_id": receivers}).group_by("unique_id").len()
         self[givers, "wealth"] -= 1
@@ -50,8 +50,8 @@ class MoneyAgents(AgentSet):
 
 
 class MoneyModel(Model):
-    def __init__(self, n, seed=None):
-        super().__init__(seed)
+    def __init__(self, n, rng=None):
+        super().__init__(rng=rng)
         self.sets += MoneyAgents(n, self)
         self.datacollector = DataCollector(
             self,
@@ -65,14 +65,13 @@ class MoneyModel(Model):
         self.datacollector.collect()
 
 
-model = MoneyModel(10_000, seed=42)
-for _ in range(100):
-    model.step()
+model = MoneyModel(10_000, rng=42)
+model.run_for(100)
 
-print(model.datacollector.data["model"].select("step", "broke").tail(3))
+print(model.datacollector.data["model"].select("time", "broke").tail(3))
 ```
 
-Use `self.random` (a NumPy generator) for all randomness. Polars methods such as `df.sample()` do not use the model's seed unless you pass one.
+Use `self.rng` (a NumPy generator) for all randomness. Polars methods such as `df.sample()` do not use the model's seed unless you pass one.
 
 ## Speed
 
@@ -95,11 +94,7 @@ Measured on a laptop (i7-12700H, Python 3.13, Polars 1.36.1) with other programs
 
 mesa-frames is in 0.x: minor releases may change the API, and the [changelog](https://github.com/mesa/mesa-frames/blob/main/CHANGELOG.md) says what changed.
 
-Known limits:
-
-- A neighbourhood with a radius of 2 or more covers only straight lines from the centre, not the full square or diamond that Mesa uses.
-- `get_neighbors` lists each neighbour once and does not say whose neighbour it is. Use `get_neighborhood` and join it with `space.agents` for that.
-- `DataCollector` can only collect agent data when all sets have the same number of agents.
+The grid is experimental: expect it to change most.
 
 ## Learn more
 

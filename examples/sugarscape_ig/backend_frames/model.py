@@ -192,20 +192,20 @@ class Sugarscape(Model):
         Grid width (number of columns).
     height : int
         Grid height (number of rows).
-    max_sugar : int, optional
+    max_sugar : int
         Upper bound for the randomly initialised sugar values on the grid,
         by default 4.
-    seed : int | None, optional
+    seed : int | None
         RNG seed to make runs reproducible across variants, by default None.
-    results_dir : Path | None, optional
+    results_dir : Path | None
         Optional directory where CSV/plot outputs will be written. If ``None``
         the model runs without persisting CSVs to disk (in-memory storage).
 
     Notes
     -----
-    The grid uses a von Neumann neighbourhood and capacity 1 (at most one
-    agent per cell). Both the sugar landscape and initial agent traits are
-    drawn from ``self.random`` so different movement variants can be
+    Agents see in straight lines, so the grid has a "cross" neighbourhood.
+    Its capacity is 1 (at most one agent per cell). Both the sugar landscape and initial agent traits are
+    drawn from ``self.rng`` so different movement variants can be
     instantiated with identical initial conditions by passing the same seed.
     """
 
@@ -224,14 +224,12 @@ class Sugarscape(Model):
             raise ValueError(
                 "Cannot place more agents than grid cells when capacity is 1."
             )
-        super().__init__(seed)
+        super().__init__(rng=seed)
 
         # 1. Let's create the sugar grid and set up the space
 
         sugar_grid_df = self._generate_sugar_grid(width, height, max_sugar)
-        self.space = Grid(
-            self, [width, height], neighborhood_type="von_neumann", capacity=1
-        )
+        self.space = Grid(self, [width, height], neighborhood_type="cross", capacity=1)
         self.space.set_cells(sugar_grid_df)
         self._max_sugar = sugar_grid_df.select(["dim_0", "dim_1", "max_sugar"])
 
@@ -243,14 +241,6 @@ class Sugarscape(Model):
         self.space.place_to_empty(self.sets)
 
         # 3. Finally we set up the data collector
-        # Benchmarks may run without providing a results_dir; in that case avoid forcing
-        # a CSV storage backend (which requires a storage_uri) and keep data in memory.
-        if results_dir is None:
-            storage = "memory"
-            storage_uri = None
-        else:
-            storage = "csv"
-            storage_uri = str(results_dir)
         self.datacollector = DataCollector(
             model=self,
             model_reporters={
@@ -270,8 +260,8 @@ class Sugarscape(Model):
                 "metabolism": "metabolism",
                 "vision": "vision",
             },
-            storage=storage,
-            storage_uri=storage_uri,
+            storage="memory" if results_dir is None else "csv",
+            storage_uri=results_dir,
         )
         self.datacollector.collect()
 
@@ -295,7 +285,7 @@ class Sugarscape(Model):
             DataFrame with columns ``dim_0``, ``dim_1``, ``sugar`` (current
             amount) and ``max_sugar`` (regrowth target).
         """
-        sugar_vals = self.random.integers(
+        sugar_vals = self.rng.integers(
             0, max_sugar + 1, size=(width, height), dtype=np.int64
         )
         dim_0 = pl.Series("dim_0", pl.arange(width, eager=True)).to_frame()
@@ -318,7 +308,7 @@ class Sugarscape(Model):
             DataFrame with columns ``sugar``, ``metabolism`` and ``vision``
             (integer values) for each agent.
         """
-        rng = self.random
+        rng = self.rng
         return pl.DataFrame(
             {
                 "sugar": rng.integers(6, 25, size=n_agents, dtype=np.int64),
@@ -337,29 +327,11 @@ class Sugarscape(Model):
         and then empty cells are refilled immediately (move -> eat -> regrow
         -> collect).
         """
-        if len(self.sets[0]) == 0:
-            self.running = False
-            return
         self.sets[0].step()
         self._advance_sugar_field()
         self.datacollector.collect()
         if len(self.sets[0]) == 0:
-            self.running = False
-
-    def run(self, steps: int) -> None:
-        """Run the model for a fixed number of steps.
-
-        Parameters
-        ----------
-        steps : int
-            Maximum number of steps to run. The model may terminate earlier if
-            ``self.running`` is set to ``False`` (for example, when all agents
-            have died).
-        """
-        for _ in range(steps):
-            if not self.running:
-                break
-            self.step()
+            self.stop()
 
     def _advance_sugar_field(self) -> None:
         """Apply the instant-growback sugar regrowth rule.
@@ -402,7 +374,7 @@ def simulate(
         seed=seed,
         results_dir=results_dir,
     )
-    model.run(steps)
+    model.run_for(steps)
     return FramesSimulationResult(datacollector=model.datacollector)
 
 
@@ -454,7 +426,8 @@ def run(
     )
     typer.echo(f"Simulation complete in {perf_counter() - start_time:.2f} seconds")
 
-    model_metrics = result.datacollector.data["model"].drop(["seed", "batch"])
+    model_metrics = result.datacollector.data["model"].drop("seed", "batch")
+    model_metrics = model_metrics.rename({"time": "step"})
     typer.echo(f"Metrics in the final 5 steps: {model_metrics.tail(5)}")
 
     if save_results:
@@ -469,15 +442,9 @@ def run(
         plots_dir = results_dir / "plots"
         plots_dir.mkdir(parents=True, exist_ok=True)
 
-        # Determine which columns to plot (preserve 'step' if present).
-        value_cols = [c for c in model_metrics.columns if c != "step"]
-        for col in value_cols:
+        for col in model_metrics.columns[1:]:
             stem = f"{col}_{timestamp}"
-            single = (
-                model_metrics.select(["step", col])
-                if "step" in model_metrics.columns
-                else model_metrics.select([col])
-            )
+            single = model_metrics.select("step", col)
             plot_model_metrics(
                 single,
                 plots_dir,

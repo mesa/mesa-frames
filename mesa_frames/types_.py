@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections.abc import Collection, Mapping, Sequence
 from datetime import date, datetime, time, timedelta
-from typing import TYPE_CHECKING, Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal, Union
 
 import numpy as np
 import polars as pl
@@ -59,7 +59,9 @@ PolarsDataFrameInput = Union[
     PandasDataFrame,
 ]
 PolarsMask = pl.Expr | pl.Series | pl.DataFrame | AgnosticMask
-AgentPolarsMask = AgnosticAgentMask | pl.Expr | pl.Series | pl.DataFrame | Sequence[int]
+AgentPolarsMask = (
+    AgnosticAgentMask | pl.Expr | pl.Series | pl.DataFrame | Sequence[bool] | ndarray
+)
 PolarsIdsLike = AgnosticIds | pl.Series | pl.DataFrame
 PolarsGridCapacity = list[pl.Expr]
 # Had to define this because beartype has issues with polars._typing.IntoExpr
@@ -96,9 +98,6 @@ else:
     Infinity = float
 
 from typing_extensions import TypeAliasType
-
-# Common option types
-KeyBy = Literal["name", "index", "type"]
 
 # Selectors for choosing AgentSets at the registry level.
 # Use runtime-enforceable aliases while avoiding import cycles.
@@ -141,7 +140,6 @@ __all__ = [
     "AgentMaskLiteral",
     "IdsLike",
     "ArrayLike",
-    "KeyBy",
     # selectors
     "AbstractAgentSetSelector",
     "AgentSetSelector",

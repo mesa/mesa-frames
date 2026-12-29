@@ -2,8 +2,6 @@ from __future__ import annotations
 
 # %% [markdown]
 """
-[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/projectmesa/mesa-frames/blob/main/docs/general/user-guide/3_advanced_tutorial.ipynb)
-
 # Advanced Tutorial — Rebuilding Sugarscape with mesa-frames
 
 We revisit the classic Sugarscape instant-growback model described in chapter 2 of [Growing Artificial Societies](https://direct.mit.edu/books/monograph/2503/Growing-Artificial-SocietiesSocial-Science-from) (Epstein & Axtell,
@@ -62,7 +60,7 @@ cells.
 # uncomment the cell below to install the required dependencies.
 
 # %%
-# #!pip install git+https://github.com/projectmesa/mesa-frames polars numba numpy
+# #!pip install mesa-frames numba
 
 # %% [markdown]
 """## 1. Imports"""
@@ -151,11 +149,11 @@ In this section we define some helpers and the model class that wires
 together the grid and the agents. The `agent_type` parameter stays flexible so
 we can plug in different movement policies later, but the model now owns the
 logic that generates the sugar field and the initial agent frame. Because both
-helpers use `self.random`, instantiating each variant with the same seed keeps
+helpers use `self.rng`, instantiating each variant with the same seed keeps
 the initial conditions identical across the sequential, Numba, and parallel
 implementations.
 
-The space is a von Neumann grid (which means agents can only move up, down, left,
+The space is a grid with a `"cross"` neighbourhood (which means agents can only move up, down, left,
 or right) with capacity 1, meaning each cell can host at most one agent. The sugar
 field is stored as part of the cell data frame, with columns for current sugar
 and maximum sugar (for regrowth). The model also sets up a data collector to
@@ -338,17 +336,17 @@ class Sugarscape(Model):
         Grid width (number of columns).
     height : int
         Grid height (number of rows).
-    max_sugar : int, optional
+    max_sugar : int
         Upper bound for the randomly initialised sugar values on the grid,
         by default 4.
-    seed : int | None, optional
+    seed : int | None
         RNG seed to make runs reproducible across variants, by default None.
 
     Notes
     -----
-    The grid uses a von Neumann neighbourhood and capacity 1 (at most one
-    agent per cell). Both the sugar landscape and initial agent traits are
-    drawn from ``self.random`` so different movement variants can be
+    Agents see in straight lines, so the grid has a "cross" neighbourhood.
+    Its capacity is 1 (at most one agent per cell). Both the sugar landscape and initial agent traits are
+    drawn from ``self.rng`` so different movement variants can be
     instantiated with identical initial conditions by passing the same seed.
     """
 
@@ -366,14 +364,12 @@ class Sugarscape(Model):
             raise ValueError(
                 "Cannot place more agents than grid cells when capacity is 1."
             )
-        super().__init__(seed)
+        super().__init__(rng=seed)
 
         # 1. Let's create the sugar grid and set up the space
 
         sugar_grid_df = self._generate_sugar_grid(width, height, max_sugar)
-        self.space = Grid(
-            self, [width, height], neighborhood_type="von_neumann", capacity=1
-        )
+        self.space = Grid(self, [width, height], neighborhood_type="cross", capacity=1)
         self.space.set_cells(sugar_grid_df)
         self._max_sugar = sugar_grid_df.select(["dim_0", "dim_1", "max_sugar"])
 
@@ -427,7 +423,7 @@ class Sugarscape(Model):
             DataFrame with columns ``dim_0``, ``dim_1``, ``sugar`` (current
             amount) and ``max_sugar`` (regrowth target).
         """
-        sugar_vals = self.random.integers(
+        sugar_vals = self.rng.integers(
             0, max_sugar + 1, size=(width, height), dtype=np.int64
         )
         dim_0 = pl.Series("dim_0", pl.arange(width, eager=True)).to_frame()
@@ -450,7 +446,7 @@ class Sugarscape(Model):
             DataFrame with columns ``sugar``, ``metabolism`` and ``vision``
             (integer values) for each agent.
         """
-        rng = self.random
+        rng = self.rng
         return pl.DataFrame(
             {
                 "sugar": rng.integers(6, 25, size=n_agents, dtype=np.int64),
@@ -469,27 +465,9 @@ class Sugarscape(Model):
         and then empty cells are refilled immediately (move -> eat -> regrow
         -> collect).
         """
-        if len(self.sets[0]) == 0:
-            self.running = False
-            return
         self.sets[0].step()
         self._advance_sugar_field()
         self.datacollector.collect()
-
-    def run(self, steps: int) -> None:
-        """Run the model for a fixed number of steps.
-
-        Parameters
-        ----------
-        steps : int
-            Maximum number of steps to run. The model may terminate earlier if
-            ``self.running`` is set to ``False`` (for example, when all agents
-            have died).
-        """
-        for _ in range(steps):
-            if not self.running:
-                break
-            self.step()
 
     def _advance_sugar_field(self) -> None:
         """Apply the instant-growback sugar regrowth rule.
@@ -573,7 +551,7 @@ class AntsBase(AgentSet):
         """
         # Randomise ordering for movement decisions when required by the
         # implementation (e.g. sequential update uses this shuffle).
-        self.shuffle(inplace=True)
+        self.shuffle()
         # Movement policy implemented by subclasses.
         self.move()
         # Agents harvest sugar on their occupied cells.
@@ -1048,7 +1026,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬────────────────┬────────────────┐
         # │ agent_id ┆ dim_0_center   ┆ dim_1_center   │
         # │ ---      ┆ ---            ┆ ---            │
-        # │ u64      ┆ i64            ┆ i64            │
+        # │ i64      ┆ i64            ┆ i64            │
         # ╞══════════╪════════════════╪════════════════╡
         current_pos = self.pos.select(
             [
@@ -1058,7 +1036,7 @@ class AntsParallel(AntsBase):
             ]
         )
 
-        neighborhood = self._build_neighborhood_frame(current_pos)
+        neighborhood = self._build_neighborhood_frame()
         choices, origins, max_rank = self._rank_candidates(neighborhood, current_pos)
         if choices.is_empty():
             return
@@ -1071,7 +1049,7 @@ class AntsParallel(AntsBase):
         # ┌────────────┬────────────┬────────────┐
         # │ unique_id  ┆ dim_0      ┆ dim_1      │
         # │ ---        ┆ ---        ┆ ---        │
-        # │ u64        ┆ i64        ┆ i64        │
+        # │ i64        ┆ i64        ┆ i64        │
         # ╞════════════╪════════════╪════════════╡
         move_df = pl.DataFrame(
             {
@@ -1084,14 +1062,8 @@ class AntsParallel(AntsBase):
         # so pass Series/DataFrame directly rather than converting to Python lists.
         self.space.move_agents(move_df["unique_id"], move_df.select(["dim_0", "dim_1"]))
 
-    def _build_neighborhood_frame(self, current_pos: pl.DataFrame) -> pl.DataFrame:
+    def _build_neighborhood_frame(self) -> pl.DataFrame:
         """Assemble the sugar-weighted neighbourhood for each sensing agent.
-
-        Parameters
-        ----------
-        current_pos : pl.DataFrame
-            DataFrame with columns ``agent_id``, ``dim_0_center`` and
-            ``dim_1_center`` describing the current position of each agent.
 
         Returns
         -------
@@ -1102,7 +1074,7 @@ class AntsParallel(AntsBase):
         """
         # Build a neighbourhood frame: for each agent and visible cell we
         # attach the cell sugar. The raw offsets contain the candidate
-        # cell coordinates and the center coordinates for the sensing agent.
+        # cell coordinates, and the coordinates and id of the sensing agent.
         # Raw neighborhood columns:
         # ┌────────────┬────────────┬────────┬────────────────┬────────────────┐
         # │ dim_0      ┆ dim_1      ┆ radius ┆ dim_0_center   ┆ dim_1_center   │
@@ -1125,25 +1097,24 @@ class AntsParallel(AntsBase):
         neighborhood_cells = (
             neighborhood_cells.join(sugar_cells, on=["dim_0", "dim_1"], how="left")
             .with_columns(pl.col("sugar").fill_null(0))
-            .rename({"dim_0": "dim_0_candidate", "dim_1": "dim_1_candidate"})
-        )
-
-        neighborhood_cells = neighborhood_cells.join(
-            current_pos,
-            left_on=["dim_0_center", "dim_1_center"],
-            right_on=["dim_0_center", "dim_1_center"],
-            how="left",
+            .rename(
+                {
+                    "agent_id_center": "agent_id",
+                    "dim_0": "dim_0_candidate",
+                    "dim_1": "dim_1_candidate",
+                }
+            )
         )
 
         # Final neighborhood columns:
         # ┌──────────┬────────┬──────────────────┬──────────────────┬────────┐
         # │ agent_id ┆ radius ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  │
         # │ ---      ┆ ---    ┆ ---              ┆ ---              ┆ ---    │
-        # │ u64      ┆ i64    ┆ i64              ┆ i64              ┆ i64    │
+        # │ i64      ┆ i64    ┆ i64              ┆ i64              ┆ i64    │
         # ╞══════════╪════════╪══════════════════╪══════════════════╪════════╡
-        neighborhood_cells = neighborhood_cells.drop(
-            ["dim_0_center", "dim_1_center"]
-        ).select(["agent_id", "radius", "dim_0_candidate", "dim_1_candidate", "sugar"])
+        neighborhood_cells = neighborhood_cells.select(
+            ["agent_id", "radius", "dim_0_candidate", "dim_1_candidate", "sugar"]
+        )
 
         return neighborhood_cells
 
@@ -1184,7 +1155,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬──────────────────┬──────────────────┬────────┬────────┐
         # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  ┆ radius │
         # │ ---      ┆ ---              ┆ ---              ┆ ---    ┆ ---    │
-        # │ u64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    │
+        # │ i64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    │
         # ╞══════════╪══════════════════╪══════════════════╪════════╪════════╡
         choices = (
             neighborhood.select(
@@ -1220,7 +1191,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬────────────┬────────────┐
         # │ agent_id ┆ dim_0      ┆ dim_1      │
         # │ ---      ┆ ---        ┆ ---        │
-        # │ u64      ┆ i64        ┆ i64        │
+        # │ i64      ┆ i64        ┆ i64        │
         # ╞══════════╪════════════╪════════════╡
         origins = current_pos.select(
             [
@@ -1238,7 +1209,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬───────────┐
         # │ agent_id ┆ max_rank │
         # │ ---      ┆ ---       │
-        # │ u64      ┆ u32       │
+        # │ i64      ┆ u32       │
         # ╞══════════╪═══════════╡
         max_rank = choices.group_by("agent_id").agg(
             pl.col("rank").max().alias("max_rank")
@@ -1279,7 +1250,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬────────────────┐
         # │ agent_id ┆ current_rank  │
         # │ ---      ┆ ---            │
-        # │ u64      ┆ i64            │
+        # │ i64      ┆ i64            │
         # ╞══════════╪════════════════╡
         unresolved = pl.DataFrame(
             {
@@ -1292,7 +1263,7 @@ class AntsParallel(AntsBase):
         # ┌──────────┬──────────────────┬──────────────────┐
         # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  │
         # │ ---      ┆ ---              ┆ ---              │
-        # │ u64      ┆ i64              ┆ i64              │
+        # │ i64      ┆ i64              ┆ i64              │
         # ╞══════════╪══════════════════╪══════════════════╡
         assigned = pl.DataFrame(
             {
@@ -1339,7 +1310,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬──────────────────┬──────────────────┬────────┬────────┬──────┬──────────────┐
             # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  ┆ radius ┆ rank ┆ current_rank │
             # │ ---      ┆ ---              ┆ ---              ┆ ---    ┆ ---    ┆ ---  ┆ ---          │
-            # │ u64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
+            # │ i64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
             # ╞══════════╪══════════════════╪══════════════════╪════════╪════════╪══════╪══════════════╡
             candidate_pool = choices.join(unresolved, on="agent_id")
             candidate_pool = candidate_pool.filter(
@@ -1370,7 +1341,7 @@ class AntsParallel(AntsBase):
                 # ┌──────────┬────────────┬────────────┬──────────────┐
                 # │ agent_id ┆ dim_0      ┆ dim_1      ┆ current_rank │
                 # │ ---      ┆ ---        ┆ ---        ┆ ---          │
-                # │ u64      ┆ i64        ┆ i64        ┆ i64          │
+                # │ i64      ┆ i64        ┆ i64        ┆ i64          │
                 # ╞══════════╪════════════╪════════════╪══════════════╡
                 fallback = unresolved.join(origins, on="agent_id", how="left")
                 assigned = pl.concat(
@@ -1392,7 +1363,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬──────────────────┬──────────────────┬────────┬────────┬──────┬──────────────┐
             # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  ┆ radius ┆ rank ┆ current_rank │
             # │ ---      ┆ ---              ┆ ---              ┆ ---    ┆ ---    ┆ ---  ┆ ---          │
-            # │ u64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
+            # │ i64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          │
             # ╞══════════╪══════════════════╪══════════════════╪════════╪════════╪══════╪══════════════╡
             best_candidates = (
                 candidate_pool.sort(["agent_id", "rank"])
@@ -1405,7 +1376,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬──────────────┐
             # │ agent_id ┆ current_rank │
             # │ ---      ┆ ---          │
-            # │ u64      ┆ i64          │
+            # │ i64      ┆ i64          │
             # ╞══════════╪══════════════╡
             missing = unresolved.join(
                 best_candidates.select("agent_id"), on="agent_id", how="anti"
@@ -1437,14 +1408,14 @@ class AntsParallel(AntsBase):
 
             # Add a small random lottery to break ties deterministically for
             # each candidate set.
-            lottery = pl.Series("lottery", self.random.random(best_candidates.height))
+            lottery = pl.Series("lottery", self.rng.random(best_candidates.height))
             best_candidates = best_candidates.with_columns(lottery)
 
             # winners columns:
             # ┌──────────┬──────────────────┬──────────────────┬────────┬────────┬──────┬──────────────┬─────────┐
             # │ agent_id ┆ dim_0_candidate  ┆ dim_1_candidate  ┆ sugar  ┆ radius ┆ rank ┆ current_rank │ lottery │
             # │ ---      ┆ ---              ┆ ---              ┆ ---    ┆ ---    ┆ ---  ┆ ---          ┆ ---     │
-            # │ u64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          ┆ f64     │
+            # │ i64      ┆ i64              ┆ i64              ┆ i64    ┆ i64    ┆ u32  ┆ i64          ┆ f64     │
             # ╞══════════╪══════════════════╪══════════════════╪════════╪════════╪══════╪══════════════╪═════════╡
             winners = (
                 best_candidates.sort(["dim_0_candidate", "dim_1_candidate", "lottery"])
@@ -1506,7 +1477,7 @@ class AntsParallel(AntsBase):
             # ┌──────────┬───────────┐
             # │ agent_id ┆ next_rank │
             # │ ---      ┆ ---       │
-            # │ u64      ┆ i64       │
+            # │ i64      ┆ i64       │
             # ╞══════════╪═══════════╡
             loser_updates = (
                 losers.select(
@@ -1571,7 +1542,7 @@ def run_variant(
         seed=seed,
     )
     start = perf_counter()
-    model.run(steps)
+    model.run_for(steps)
     return model, perf_counter() - start
 
 
@@ -1593,7 +1564,7 @@ for variant_name, agent_cls in variant_specs.items():
 
     show_output(
         frames[variant_name]
-        .select(["step", "mean_sugar", "total_sugar", "agents_alive"])
+        .select(["time", "mean_sugar", "total_sugar", "agents_alive"])
         .tail(5),
         title=f"{variant_name} aggregate trajectory (last 5 steps)",
         max_rows=5,
@@ -1636,15 +1607,15 @@ par_model_frame = frames.get("Parallel (Polars)", pl.DataFrame())
 Even though micro rules differ, aggregate trajectories remain qualitatively similar (sugar trends up while population gradually declines).
 When we join the traces step-by-step, we see small but noticeable deviations introduced by synchronous conflict resolution.
 
-In our run (seed=42, with vacated origins available to others), the final-step Gini differs by ≈0.016.
+In our run (seed=42, with vacated origins available to others), the final-step Gini differs by ≈0.007.
 These gaps vary by seed and grid size. In practice the parallel rule is best seen as a *performance-oriented relaxation* of the sequential schedule: it can preserve broad macro trends, but it is not a drop-in replacement when you care about seed-level microstructure."""
 
 # %%
 comparison = numba_model_frame.select(
-    ["step", "mean_sugar", "total_sugar", "agents_alive"]
+    ["time", "mean_sugar", "total_sugar", "agents_alive"]
 ).join(
-    par_model_frame.select(["step", "mean_sugar", "total_sugar", "agents_alive"]),
-    on="step",
+    par_model_frame.select(["time", "mean_sugar", "total_sugar", "agents_alive"]),
+    on="time",
     how="inner",
     suffix="_parallel",
 )
@@ -1656,7 +1627,7 @@ comparison = comparison.with_columns(
     .alias("count_diff"),
 )
 show_output(
-    comparison.select(["step", "mean_diff", "total_diff", "count_diff"]).head(10),
+    comparison.select(["time", "mean_diff", "total_diff", "count_diff"]).head(10),
     title="Step-level absolute differences (first 10 steps)",
     max_rows=10,
     collapsible=True,
@@ -1670,7 +1641,7 @@ def _last_row(df: pl.DataFrame) -> pl.DataFrame:
     if df.is_empty():
         return df
     # Ensure we take the final time step in case steps < MODEL_STEPS due to extinction.
-    return df.sort("step").tail(1)
+    return df.sort("time").tail(1)
 
 
 numba_last = _last_row(frames.get("Sequential (Numba)", pl.DataFrame()))
@@ -1738,12 +1709,6 @@ if metrics_table.height >= 2:
 
 Some final notes:
 - mesa-frames should preferably be used when you have many agents and operations can be vectorized.
-- If your model is not easily vectorizable, consider using Numba or reducing your microscopic rule to a vectorizable form. As we saw, the macroscopic behavior can remain consistent (and be more similar to real-world systems).
-
-
-Currently, the Polars implementation spends most of the time in join operations.
-
-**Polars + LazyFrames roadmap** - future mesa-frames releases will expose
-  LazyFrame-powered sets and spaces (which can also use a GPU cuda accelerated backend which greatly accelerates joins), so the same Polars
-  code you wrote here will scale even further without touching Numba.
+- If your model is not easily vectorizable, consider using Numba or reducing your microscopic rule to a vectorizable form. Check that this doesn't change the outcomes you care about: it is another model, also if the totals look alike.
+- The parallel version spends most of its time in joins. For this model, the Numba version is faster.
 """

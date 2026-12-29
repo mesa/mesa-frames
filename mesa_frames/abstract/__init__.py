@@ -5,8 +5,10 @@ This package contains abstract base classes and mixins that define the core
 interfaces and shared functionality for the mesa-frames extension.
 
 Classes:
-    agents.py:
-        - AbstractAgentSetRegistry: Abstract base class for agent containers.
+    agentsetregistry.py:
+        - AbstractAgentSetRegistry: Abstract base class for the registry of agent sets.
+
+    agentset.py:
         - AbstractAgentSet: Abstract base class for agent sets using DataFrames.
 
     mixin.py:

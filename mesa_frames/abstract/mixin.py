@@ -80,15 +80,15 @@ class CopyMixin(ABC):
 
         Parameters
         ----------
-        deep : bool, optional
+        deep : bool
             Flag indicating whether to perform a deep copy of the AbstractAgentSetRegistry.
             If True, all attributes of the AbstractAgentSetRegistry will be recursively copied (except attributes in self._copy_reference_only).
             If False, only the top-level attributes will be copied.
             Defaults to False.
-        memo : dict | None, optional
+        memo : dict | None
             A dictionary used to track already copied objects during deep copy.
             Defaults to None.
-        skip : list[str] | None, optional
+        skip : list[str] | None
             A list of attribute names to skip during the copy process.
             Defaults to None.
 
@@ -126,7 +126,9 @@ class CopyMixin(ABC):
 
         # Copy attributes with a reference only
         for attr in self._copy_only_reference:
-            setattr(obj, attr, getattr(self, attr))
+            value = getattr(self, attr)
+            # In a deep copy of the whole model, refer to the copied model
+            setattr(obj, attr, memo.get(id(value), value) if memo else value)
 
         # Copy attributes with a specified method
         for attr in self._copy_with_method:
@@ -135,24 +137,6 @@ class CopyMixin(ABC):
             setattr(obj, attr, getattr(attr_obj, attr_copy_method)(*attr_copy_args))
 
         return obj
-
-    def _get_obj(self, inplace: bool) -> Self:
-        """Get the object to perform operations on.
-
-        Parameters
-        ----------
-        inplace : bool
-            If inplace, return self. Otherwise, return a copy.
-
-        Returns
-        -------
-        Self
-            The object to perform operations on.
-        """
-        if inplace:
-            return self
-        else:
-            return deepcopy(self)
 
     def __copy__(self) -> Self:
         """Create a shallow copy of the AbstractAgentSetRegistry.

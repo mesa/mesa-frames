@@ -57,8 +57,8 @@ look identical.
 
 ## Data and metrics
 
-The saved CSV layout (Frames) places `model.csv` in the results directory with
-columns like: `step, gini, <other reporters...>`.
+The saved CSV layout (Frames) places `model_0.csv` in the results directory with
+columns like: `time, seed, batch, gini, <other reporters...>`.
 The Mesa implementations write
 compatible CSVs.
 
