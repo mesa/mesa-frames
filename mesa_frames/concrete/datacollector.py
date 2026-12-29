@@ -58,6 +58,7 @@ import polars as pl
 import boto3
 from urllib.parse import urlparse
 import tempfile
+from pathlib import Path
 import psycopg2
 from mesa_frames.abstract.datacollector import AbstractDataCollector
 from typing import Any, Literal
@@ -79,7 +80,6 @@ class DataCollector(AbstractDataCollector):
         ] = "memory",
         storage_uri: str | None = None,
         schema: str = "public",
-        max_worker: int = 4,
     ):
         """
         Initialize the DataCollector with configuration options.
@@ -102,8 +102,6 @@ class DataCollector(AbstractDataCollector):
             URI or path corresponding to the selected storage backend.
         schema: str
             Schema name used for PostgreSQL storage.
-        max_worker : int
-            Maximum number of worker threads used for flushing collected data asynchronously
         """
         super().__init__(
             model=model,
@@ -112,7 +110,6 @@ class DataCollector(AbstractDataCollector):
             trigger=trigger,
             reset_memory=reset_memory,
             storage=storage,
-            max_workers=max_worker,
         )
         self._writers = {
             "csv": self._write_csv_local,
@@ -215,6 +212,7 @@ class DataCollector(AbstractDataCollector):
             # 2) Callables: prefer registry-level; then set-level
             if callable(reporter):
                 called = False
+                registry_error: Exception | None = None
                 # Try registry-level callable: reporter(AgentSetRegistry)
                 try:
                     reg_result = reporter(self._model.sets)
@@ -240,13 +238,16 @@ class DataCollector(AbstractDataCollector):
                                     "Registry-level reporter dict values must be Series or DataFrame"
                                 )
                         called = True
-                except TypeError:
-                    called = False
+                except Exception as error:
+                    registry_error = error  # maybe it takes a single AgentSet
 
                 if not called:
                     # Fallback: set-level callable, run once per set and suffix by set name
                     for set_name, aset in self._model.sets.items():  # type: ignore[attr-defined]
-                        set_result = reporter(aset)
+                        try:
+                            set_result = reporter(aset)
+                        except Exception as error:
+                            raise error from registry_error
                         if isinstance(set_result, pl.Series):
                             agent_data_dict[f"{col_name}_{set_name}"] = set_result
                         elif isinstance(set_result, pl.DataFrame):
@@ -292,8 +293,12 @@ class DataCollector(AbstractDataCollector):
             lf.collect() for kind, step, batch_id, lf in self._frames if kind == "agent"
         ]
         return {
-            "model": pl.concat(model_frames) if model_frames else pl.DataFrame(),
-            "agent": pl.concat(agent_frames) if agent_frames else pl.DataFrame(),
+            "model": pl.concat(model_frames, how="diagonal_relaxed")
+            if model_frames
+            else pl.DataFrame(),
+            "agent": pl.concat(agent_frames, how="diagonal_relaxed")
+            if agent_frames
+            else pl.DataFrame(),
         }
 
     def _flush(self, frames_to_flush: list):
@@ -315,8 +320,9 @@ class DataCollector(AbstractDataCollector):
         uri : str
             Local directory path to write files into.
         frames_to_flush : list
-            the collected data in the current thread.
+            The collected data.
         """
+        Path(uri).mkdir(parents=True, exist_ok=True)
         for kind, step, batch, df in frames_to_flush:
             df.collect().write_csv(f"{uri}/{kind}_step{step}_batch{batch}.csv")
 
@@ -329,8 +335,9 @@ class DataCollector(AbstractDataCollector):
         uri: str
             Local directory path to write files into.
         frames_to_flush : list
-            the collected data in the current thread.
+            The collected data.
         """
+        Path(uri).mkdir(parents=True, exist_ok=True)
         for kind, step, batch, df in frames_to_flush:
             df.collect().write_parquet(f"{uri}/{kind}_step{step}_batch{batch}.parquet")
 
@@ -343,7 +350,7 @@ class DataCollector(AbstractDataCollector):
         uri: str
             S3 URI (e.g., s3://bucket/path) to upload files to.
         frames_to_flush : list
-            the collected data in the current thread.
+            The collected data.
         """
         self._write_s3(uri=uri, frames_to_flush=frames_to_flush, format_="csv")
 
@@ -356,7 +363,7 @@ class DataCollector(AbstractDataCollector):
         uri: str
             S3 URI (e.g., s3://bucket/path) to upload files to.
         frames_to_flush : list
-            the collected data in the current thread.
+            The collected data.
         """
         self._write_s3(uri=uri, frames_to_flush=frames_to_flush, format_="parquet")
 
@@ -369,7 +376,7 @@ class DataCollector(AbstractDataCollector):
         uri: str
             S3 URI to upload to.
         frames_to_flush : list
-            the collected data in the current thread.
+            The collected data.
         format_: str
             Format of the output files ("csv" or "parquet").
         """
@@ -399,7 +406,7 @@ class DataCollector(AbstractDataCollector):
         uri: str
             PostgreSQL connection URI in the form postgresql://testuser:testpass@localhost:5432/testdb
         frames_to_flush : list
-            the collected data in the current thread.
+            The collected data.
         """
         conn = self._get_db_connection(uri=uri)
         cur = conn.cursor()
