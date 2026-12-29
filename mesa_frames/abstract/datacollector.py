@@ -49,8 +49,6 @@ from typing import Any, Literal
 from collections.abc import Callable
 from mesa_frames import Model
 import polars as pl
-import threading
-from concurrent.futures import ThreadPoolExecutor
 
 
 class AbstractDataCollector(ABC):
@@ -79,7 +77,6 @@ class AbstractDataCollector(ABC):
         storage: Literal[
             "memory", "csv", "parquet", "S3-csv", "S3-parquet", "postgresql"
         ],
-        max_workers: int,
     ):
         """
         Initialize a Datacollector.
@@ -102,8 +99,6 @@ class AbstractDataCollector(ABC):
             Whether to reset in-memory data after flushing. Default is True.
         storage : Literal["memory", "csv", "parquet", "S3-csv", "S3-parquet", "postgresql"        ]
             Storage backend URI (e.g. 'memory:', 'csv:', 'postgresql:').
-        max_workers : int
-            Maximum number of worker threads used for flushing collected data asynchronously
         """
         self._model = model
         self._model_reporters = model_reporters or {}
@@ -112,8 +107,6 @@ class AbstractDataCollector(ABC):
         self._reset_memory = reset_memory
         self._storage = storage or "memory"
         self._frames = []
-        self._lock = threading.Lock()
-        self._executor = ThreadPoolExecutor(max_workers=max_workers)
 
     def collect(self) -> None:
         """
@@ -177,23 +170,28 @@ class AbstractDataCollector(ABC):
         """
         Persist all collected data to configured backend.
 
-        After flushing data optionally clears in-memory
-        data buffer if `reset_memory` is True (default behavior).
+        The data has been written when this method returns. After that, the in-memory
+        buffer is cleared if `reset_memory` is True (default behavior). If writing
+        fails, the error is raised and the data stays in memory.
 
-        use this method to save collected data.
-
+        Raises
+        ------
+        ValueError
+            If the storage is "memory", because there is nowhere to write to.
 
         Examples
         --------
         >>> datacollector.flush()
         >>> # Data is saved externally and in-memory buffers are cleared if configured
         """
-        with self._lock:
-            frames_to_flush = self._frames
-            if self._reset_memory:
-                self._reset()
-
-        self._executor.submit(self._flush, frames_to_flush)
+        if self._storage == "memory":
+            raise ValueError(
+                "There is nothing to flush to with storage='memory'. "
+                "Read the `data` property, or choose another storage."
+            )
+        self._flush(self._frames)
+        if self._reset_memory:
+            self._reset()
 
     def _reset(self):
         """
@@ -205,7 +203,7 @@ class AbstractDataCollector(ABC):
         self._frames = []
 
     @abstractmethod
-    def _flush(self) -> None:
+    def _flush(self, frames_to_flush: list) -> None:
         """
         Implement persistence of collected data to external storage.
 

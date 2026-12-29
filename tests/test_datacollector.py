@@ -370,11 +370,6 @@ class TestDataCollector:
 
             model.run_model_with_conditional_collect(4)
             model.dc.flush()
-            for _ in range(20):  # wait up to ~2 seconds
-                created_files = os.listdir(tmpdir)
-                if len(created_files) >= 4:
-                    break
-                time.sleep(0.1)
 
             # check deletion after flush
             collected_data = model.dc.data
@@ -445,12 +440,6 @@ class TestDataCollector:
 
             model.dc.collect()
             model.dc.flush()
-
-            for _ in range(20):  # wait up to ~2 seconds
-                created_files = os.listdir(tmpdir)
-                if len(created_files) >= 4:
-                    break
-                time.sleep(0.1)
 
             created_files = os.listdir(tmpdir)
             assert len(created_files) == 2, (
@@ -716,11 +705,6 @@ class TestDataCollector:
 
             model.run_model_with_conditional_collect_multiple_batch(5)
             model.dc.flush()
-            for _ in range(20):  # wait up to ~2 seconds
-                created_files = os.listdir(tmpdir)
-                if len(created_files) >= 4:
-                    break
-                time.sleep(0.1)
 
             # check deletion after flush
             collected_data = model.dc.data
@@ -875,3 +859,71 @@ class TestDataCollector:
                 6,
                 7,
             ]
+
+
+class MoneyModel(Model):
+    """A model with one set, to test collecting and flushing."""
+
+    def __init__(self, seed: int = 1, **kwargs):
+        super().__init__(seed)
+        agents = ExampleAgentSet1(self)
+        self.sets.add(agents)
+        kwargs = {"agent_reporters": {"w": "wealth"}} | kwargs
+        self.dc = DataCollector(self, **kwargs)
+
+
+class TestFlush:
+    @pytest.mark.parametrize("storage", ["csv", "parquet"])
+    def test_creates_the_folder(self, tmp_path, storage: str):
+        folder = tmp_path / "new" / "data"
+        model = MoneyModel(storage=storage, storage_uri=str(folder))
+        model.dc.collect()
+        model.dc.flush()
+        assert [f.name for f in folder.iterdir()] == [f"agent_step0_batch0.{storage}"]
+        assert model.dc.data["agent"].is_empty()
+
+    def test_failed_write_raises_and_keeps_the_data(self, tmp_path):
+        (tmp_path / "file").touch()
+        model = MoneyModel(storage="csv", storage_uri=str(tmp_path / "file"))
+        model.dc.collect()
+        with pytest.raises(OSError):
+            model.dc.flush()
+        assert len(model.dc.data["agent"]) == 4
+
+    def test_memory_storage_raises_and_keeps_the_data(self):
+        model = MoneyModel()
+        model.dc.collect()
+        with pytest.raises(ValueError, match="memory"):
+            model.dc.flush()
+        assert len(model.dc.data["agent"]) == 4
+
+
+class TestReporters:
+    @pytest.mark.parametrize(
+        "reporter",
+        [
+            lambda s: s["wealth"],
+            lambda s: s.df["wealth"],
+            lambda s: s.df.select("wealth"),
+        ],
+    )
+    def test_reporter_for_one_set(self, reporter):
+        model = MoneyModel(agent_reporters={"w": reporter})
+        model.dc.collect()
+        assert model.dc.data["agent"].to_series(0).to_list() == [1, 2, 3, 4]
+
+    def test_error_in_registry_reporter_is_shown(self):
+        def reporter(sets):
+            return sets["ExampleAgentSet1"]["wealth"] + undefined  # noqa: F821
+
+        model = MoneyModel(agent_reporters={"w": reporter})
+        with pytest.raises(Exception) as error:
+            model.dc.collect()
+        assert isinstance(error.value.__cause__, NameError)
+
+    def test_column_that_changes_type(self):
+        values = iter([None, 0, 0.5])
+        model = MoneyModel(model_reporters={"x": lambda m: next(values)})
+        for _ in range(3):
+            model.dc.collect()
+        assert model.dc.data["model"]["x"].to_list() == [None, 0, 0.5]
