@@ -127,7 +127,10 @@ class Grid(AbstractGrid, PolarsMixin):
 
                     if respect_capacity and condition != self._full_cell_condition:
                         # Calculate valid counts for each unique index
-                        valid_counts = np.minimum(counts, capacities[unique_indices])
+                        # (as integers: the capacities are floats, and can be infinite)
+                        valid_counts = np.minimum(
+                            counts, capacities[unique_indices]
+                        ).astype(int)
                         # Update capacities
                         capacities[unique_indices] -= valid_counts
                     else:
@@ -179,6 +182,11 @@ class Grid(AbstractGrid, PolarsMixin):
             # Decrease capacity at new positions
             new_positions = tuple(agents[self._pos_col_names].to_numpy().T)
             np.add.at(self._cells_capacity, new_positions, -1)
+
+            if (self._cells_capacity[new_positions] < 0).any():
+                np.add.at(self._cells_capacity, new_positions, 1)
+                np.add.at(self._cells_capacity, old_positions, -1)
+                raise ValueError("Not enough capacity in the cells for all agents")
         elif operation == "removal":
             # Increase capacity at the positions of removed agents
             positions = tuple(masked_df[self._pos_col_names].to_numpy().T)

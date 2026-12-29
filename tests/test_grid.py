@@ -1,3 +1,5 @@
+from itertools import product
+
 import numpy as np
 import polars as pl
 import pytest
@@ -546,14 +548,14 @@ class TestGrid:
             (6, 4),
             # radius 2
             (3, 4),
+            (3, 5),
             (3, 6),
-            (4, 2),
-            (4, 5),
+            (4, 3),
             (4, 6),
             (5, 2),
-            (5, 5),
             (5, 6),
-            (6, 3),
+            (6, 2),
+            (6, 5),
             (7, 2),
             (7, 3),
             (7, 4),
@@ -567,32 +569,32 @@ class TestGrid:
             (6, 5),
             # radius 2
             (3, 5),
+            (3, 6),
             (3, 7),
-            (4, 3),
-            (4, 6),
+            (4, 4),
             (4, 7),
             (5, 3),
-            (5, 6),
             (5, 7),
-            (6, 4),
+            (6, 3),
+            (6, 6),
             (7, 3),
             (7, 4),
             (7, 5),
             # radius 3
             (2, 5),
+            (2, 6),
+            (2, 7),
             (2, 8),
-            (3, 2),
-            (3, 6),
+            (3, 4),
             (3, 8),
-            (4, 2),
-            (4, 7),
+            (4, 3),
             (4, 8),
             (5, 2),
-            (5, 6),
-            (5, 7),
             (5, 8),
-            (6, 3),
-            (7, 4),
+            (6, 2),
+            (6, 7),
+            (7, 2),
+            (7, 6),
             (8, 2),
             (8, 3),
             (8, 4),
@@ -819,7 +821,7 @@ class TestGrid:
         with pytest.warns(RuntimeWarning):
             space = grid_moore.move_agents(
                 agents=fix2_AgentSet,
-                pos=[[0, 0], [1, 0], [2, 0], [0, 1]],
+                pos=[[0, 2], [1, 0], [2, 0], [0, 1]],
                 inplace=False,
             )
         assert space.remaining_capacity == (2 * 3 * 3 - 6)
@@ -829,7 +831,7 @@ class TestGrid:
                 {
                     "agent_id": unique_ids[[0, 1, 4, 5, 6, 7]],
                     "dim_0": [0, 1, 0, 1, 2, 0],
-                    "dim_1": [0, 1, 0, 0, 0, 1],
+                    "dim_1": [0, 1, 2, 0, 0, 1],
                 }
             ),
             check_row_order=False,
@@ -1074,7 +1076,7 @@ class TestGrid:
         # Test with AgentSet
         space = grid_moore.place_agents(
             agents=fix2_AgentSet,
-            pos=[[0, 0], [1, 0], [2, 0], [0, 1]],
+            pos=[[0, 2], [1, 0], [2, 0], [0, 1]],
             inplace=False,
         )
         unique_ids = get_unique_ids(space.model)
@@ -1105,7 +1107,7 @@ class TestGrid:
                     "dim_1": [
                         0,
                         1,
-                        0,
+                        2,
                         0,
                         0,
                         1,
@@ -1785,3 +1787,105 @@ class TestGrid:
 
         grid_2 = Grid(model, [3, 3], torus=True)
         assert grid_2.torus
+
+    @pytest.mark.parametrize("torus", [False, True])
+    @pytest.mark.parametrize("neighborhood", ["moore", "von_neumann", "hexagonal"])
+    def test_neighborhood_matches_reference(
+        self, model: Model, neighborhood: str, torus: bool
+    ):
+        """Compare with plain Python, for centers that share cells and for a radius that wraps around."""
+        width, height = 5, 4
+        centers, radii = [(0, 0), (1, 0), (0, 0), (4, 3)], [1, 3, 2, 4]
+
+        def distance(a: int, b: int) -> int | None:
+            if neighborhood == "hexagonal":
+                return max(abs(a), abs(b), abs(a + b))
+            if a and b and (neighborhood == "von_neumann" or abs(a) != abs(b)):
+                return None  # only straight lines
+            return max(abs(a), abs(b))
+
+        def reference(x: int, y: int, radius: int) -> list[tuple[int, ...]]:
+            cells = {}
+            for a, b in product(range(-radius, radius + 1), repeat=2):
+                cell, d = (x + a, y + b), distance(a, b)
+                if torus:
+                    cell = (cell[0] % width, cell[1] % height)
+                elif not (0 <= cell[0] < width and 0 <= cell[1] < height):
+                    continue
+                if d is not None and d <= radius and cell != (x, y):
+                    cells[cell] = min(d, cells.get(cell, d))
+            return [(*cell, d, x, y) for cell, d in cells.items()]
+
+        grid = Grid(model, [width, height], torus=torus, neighborhood_type=neighborhood)
+        ids = get_unique_ids(model)[: len(centers)]
+        grid.place_agents(ids, centers)
+        columns = ["dim_0", "dim_1", "radius", "dim_0_center", "dim_1_center"]
+        for radius in (1, 2, 4, radii):
+            each = radius if isinstance(radius, list) else [radius] * len(centers)
+            expected = [n for c, r in zip(centers, each) for n in reference(*c, r)]
+            for by in ({"pos": centers}, {"agents": ids}):
+                found = grid.get_neighborhood(radius, **by).select(columns)
+                assert sorted(found.rows()) == sorted(expected)
+
+    def test_swap_several_pairs(self, model: Model):
+        grid = Grid(model, [5, 5])
+        ids = get_unique_ids(model)[:4]
+        grid.place_agents(ids, [[0, 0], [1, 1], [2, 2], [3, 3]])
+        grid.swap_agents(ids[[0, 1]], ids[[3, 2]])
+        assert dict(grid.agents.select("agent_id", "dim_0").rows()) == dict(
+            zip(ids, [3, 2, 1, 0])
+        )
+
+    def test_one_coordinate_out_of_bounds(self, model: Model):
+        grid = Grid(model, [5, 5])
+        ids = get_unique_ids(model)
+        coords = [[0, 10], [-1, 2], [5, 0], [4, 4]]
+        assert grid.out_of_bounds(coords)["out_of_bounds"].to_list() == [
+            True,
+            True,
+            True,
+            False,
+        ]
+        for pos in coords[:3]:
+            with pytest.raises(ValueError, match="in-bound"):
+                grid.place_agents(ids[:1], pos)
+        assert grid.agents.is_empty()
+
+    def test_placing_wraps_on_torus(self, model: Model):
+        grid = Grid(model, [5, 5], torus=True, capacity=1)
+        ids = get_unique_ids(model)[:2]
+        grid.place_agents(ids, [[-1, 2], [5, 7]])
+        assert grid.agents.select("dim_0", "dim_1").rows() == [(4, 2), (0, 2)]
+        assert grid.is_full([[4, 2], [0, 2]])["full"].all()
+
+    def test_cell_capacity_is_enforced(self, model: Model):
+        grid = Grid(model, [5, 5], capacity=1)
+        ids = get_unique_ids(model)
+        with pytest.raises(ValueError, match="Not enough capacity"):
+            grid.place_agents(ids[:2], [[1, 1], [1, 1]])
+        grid.place_agents(ids[:2], [[1, 1], [2, 2]])
+        with pytest.raises(ValueError, match="Not enough capacity"):
+            grid.move_agents(ids[:1], [2, 2])
+        # A refused move changes nothing
+        assert grid.remaining_capacity == 23
+        assert grid.is_full([[1, 1], [2, 2]])["full"].all()
+        # Trading places is possible
+        grid.move_agents(ids[:2], [[2, 2], [1, 1]])
+        assert grid.remaining_capacity == 23
+
+    def test_same_agent_twice(self, model: Model):
+        ids = get_unique_ids(model)
+        with pytest.raises(ValueError, match="multiple times"):
+            Grid(model, [5, 5]).place_agents(ids[[0, 0]], [[1, 1], [2, 2]])
+        grid = Grid(model, [5, 5])
+        grid.place_agents(ids[:3], [[0, 0], [1, 1], [2, 2]])
+        with pytest.raises(ValueError, match="multiple times"):
+            grid.swap_agents(ids[[0, 0]], ids[[1, 2]])
+
+    @pytest.mark.parametrize("cell_type", ["empty", "available"])
+    def test_default_capacity(self, model: Model, cell_type: str):
+        grid = Grid(model, [5, 5])
+        getattr(grid, f"place_to_{cell_type}")(model.sets)
+        getattr(grid, f"move_to_{cell_type}")(model.sets)
+        assert len(grid.agents) == 8
+        assert len(grid.random_pos(3)) == 3
