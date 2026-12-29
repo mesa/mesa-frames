@@ -4,7 +4,7 @@ ci:
 repos:
 - repo: https://github.com/astral-sh/ruff-pre-commit
   # Ruff version.
-  rev: v0.17.3
+  rev: v0.17.6
   hooks:
     # Run the linter.
     - id: ruff
@@ -33,7 +33,7 @@ repos:
         ".codespellignore",
       ]
 - repo: https://github.com/DavidAnson/markdownlint-cli2  # For formatting markdown for documentation
-  rev: v0.24.0
+  rev: v0.24.2
   hooks:
     - id: markdownlint-cli2
       args: [
