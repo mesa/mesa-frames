@@ -44,7 +44,7 @@ AgnosticMask = (
 )  # Any is a placeholder for any type if it's a single value
 AgentMaskLiteral = Literal["all", "active"]
 AgnosticAgentMask = Sequence[int] | int | AgentMaskLiteral | None
-AgnosticIds = int | Collection[int]
+AgnosticIds = int | Collection[int] | ndarray
 
 ###----- Polars Types -----###
 PolarsIndex = pl.Series | pl.DataFrame
@@ -152,7 +152,7 @@ TimeT = float | int
 
 NetworkCoordinate = int | DataFrame
 
-GridCoordinate = int | Sequence[int] | DataFrame
+GridCoordinate = int | Sequence[int] | ndarray | DataFrame
 
 DiscreteCoordinate = NetworkCoordinate | GridCoordinate
 ContinousCoordinate = float | Sequence[float] | DataFrame
@@ -161,9 +161,7 @@ SpaceCoordinate = DiscreteCoordinate | ContinousCoordinate
 
 
 NetworkCoordinates = NetworkCoordinate | Collection[NetworkCoordinate]
-GridCoordinates = (
-    GridCoordinate | Sequence[int | slice | Sequence[int]] | Collection[GridCoordinate]
-)
+GridCoordinates = GridCoordinate | Collection[GridCoordinate]
 
 DiscreteCoordinates = NetworkCoordinates | GridCoordinates
 ContinousCoordinates = (

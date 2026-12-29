@@ -503,7 +503,10 @@ class Space(CopyMixin, DataFrameMixin):
         elif isinstance(agents, int):
             return self._srs_constructor([agents], name="agent_id", dtype="int64")
         else:  # IDsLike
-            return self._srs_constructor(agents, name="agent_id", dtype="int64")
+            ids = pl.Series("agent_id", agents)
+            if not ids.dtype.is_integer():
+                raise TypeError(f"The ids of agents are integers, not {ids.dtype}.")
+            return ids.cast(pl.Int64)
 
     @abstractmethod
     def _place_or_move_agents(
@@ -608,6 +611,8 @@ class AbstractDiscreteSpace(Space):
             The maximum capacity for cells (default is infinite), by default None
         """
         super().__init__(model)
+        if capacity is not None and capacity < 0:
+            raise ValueError("The capacity can't be negative.")
         self._capacity = capacity
 
     def is_available(self, pos: DiscreteCoordinate | DiscreteCoordinates) -> DataFrame:
@@ -776,9 +781,9 @@ class AbstractDiscreteSpace(Space):
         Parameters
         ----------
         cells : DataFrame | DiscreteCoordinate | DiscreteCoordinates
-            The cells to set the properties for. It can contain the coordinates of the cells or both the coordinates and the properties.
+            The cells to set the properties for. If you don't pass properties, its other columns are the properties.
         properties : DataFrame | dict[str, Any] | None
-            The properties of the cells, by default None if the cells argument contains the properties
+            The properties of the cells. ``None`` as the capacity of a cell gives it the capacity of the grid.
 
         Returns
         -------
@@ -797,6 +802,9 @@ class AbstractDiscreteSpace(Space):
                     f"The cells DataFrame must have the columns {self._pos_col_names}"
                 )
 
+        if "agent_id" in cells_df.columns:
+            # From ``cells``, with a row per agent. Which agents are there isn't a property.
+            cells_df = cells_df.drop("agent_id").unique(maintain_order=True)
         # Raises if a cell is outside the grid, or wraps it on a torus
         cells_df = cells_df.with_columns(self._get_df_coords(cells_df))
         if cells_df.select(self._pos_col_names).is_duplicated().any():
@@ -807,12 +815,19 @@ class AbstractDiscreteSpace(Space):
                 data=properties, index=self._df_index(cells_df, self._pos_col_names)
             )
 
-        if "capacity" in self._df_column_names(cells_df):
-            self._cells_capacity = self._update_capacity_cells(cells_df)
+        # The other properties of these cells, and the other cells, stay as they are
+        pos = self._pos_col_names
+        kept = self._cells.select(*pos, pl.exclude(cells_df.columns))
+        updated = cells_df.join(kept, on=pos, how="left", maintain_order="left")
+        others = self._cells.join(cells_df, on=pos, how="anti", maintain_order="left")
+        if "capacity" in cells_df.columns:
+            updated = updated.with_columns(pl.col("capacity").cast(pl.Float64))
+        if not others.is_empty():
+            updated = self._df_append(others, updated)
 
-        self._cells = self._df_combine_first(
-            cells_df, self._cells, index_cols=self._pos_col_names
-        )
+        if "capacity" in cells_df.columns:
+            self._cells_capacity = self._update_capacity_cells(cells_df)
+        self._cells = updated
         return self
 
     @abstractmethod
@@ -862,7 +877,7 @@ class AbstractDiscreteSpace(Space):
         Parameters
         ----------
         coords : DiscreteCoordinate | DiscreteCoordinates | None
-            The cells to retrieve. Default is None (all cells retrieved)
+            The cells to retrieve. Default is None (all cells that have properties)
 
         Returns
         -------
@@ -1290,6 +1305,11 @@ class AbstractGrid(AbstractDiscreteSpace):
         | None = None,
         normalize: bool = False,
     ) -> DataFrame:
+        if self._neighborhood_type == "hexagonal" and (self._torus or normalize):
+            raise NotImplementedError(
+                "Normalized directions and directions on a torus don't exist yet for "
+                "hexagonal grids."
+            )
         result = self._calculate_differences(pos0, pos1, agents0, agents1)
         if normalize:
             result = self._df_div(result, other=self._df_norm(result))
@@ -1359,12 +1379,15 @@ class AbstractGrid(AbstractDiscreteSpace):
                 raise ValueError(
                     "The length of the radius sequence must be equal to the number of positions/agents"
                 )
-            max_radius = pl.Series("max_radius", radius, dtype=pl.Int64)
-            offsets_df = self._get_offsets(max_radius.max() or 0, include_center)
-            neighborhood_df = (
-                offsets_df.join(centers_df.with_columns(max_radius), how="cross")
-                .filter(pl.col("radius") <= pl.col("max_radius"))
-                .drop("max_radius")
+            max_radius = pl.Series(radius, dtype=pl.Int64)
+            largest = max_radius.max() or 0
+            offsets_df = self._get_offsets(largest, include_center)
+            # Ring by ring, because one large radius would make a single join huge
+            neighborhood_df = pl.concat(
+                offsets_df.filter(pl.col("radius") == ring).join(
+                    centers_df.filter(max_radius >= ring), how="cross"
+                )
+                for ring in range(largest + 1)
             )
         else:
             offsets_df = self._get_offsets(radius, include_center)
@@ -1436,16 +1459,15 @@ class AbstractGrid(AbstractDiscreteSpace):
     ) -> DataFrame:
         cells_df = self._cells
         if coords is not None:
-            cells_df = self._df_get_masked_df(
-                df=cells_df,
-                index_cols=self._pos_col_names,
-                mask=self._get_df_coords(pos=coords),
+            cells_df = (
+                self._get_df_coords(coords)
+                .unique(maintain_order=True)
+                .join(
+                    cells_df, on=self._pos_col_names, how="left", maintain_order="left"
+                )
             )
-        return self._df_join(
-            left=cells_df,
-            right=self._agents,
-            index_cols=self._pos_col_names,
-            on=self._pos_col_names,
+        return cells_df.join(
+            self._agents, on=self._pos_col_names, how="left", maintain_order="left"
         )
 
     def out_of_bounds(self, pos: GridCoordinate | GridCoordinates) -> DataFrame:
@@ -1612,14 +1634,10 @@ class AbstractGrid(AbstractDiscreteSpace):
                 if not self._df_contains(self._agents, "agent_id", agents).all():
                     raise ValueError("Some agents are not placed in the grid")
                 # Check ids are unique
-                agents = pl.Series(agents)
                 if agents.n_unique() != len(agents):
                     raise ValueError("Some agents are present multiple times")
         if agents is not None:
-            df = self._df_get_masked_df(
-                self._agents, index_cols="agent_id", mask=agents
-            )
-            df = self._df_reindex(df, agents, "agent_id")
+            df = self._df_reindex(self._agents, agents, "agent_id")
             return self._df_reset_index(df, index_cols="agent_id", drop=True)
         if not check_bounds:
             return self._parse_coords(pos)
@@ -1633,42 +1651,25 @@ class AbstractGrid(AbstractDiscreteSpace):
         return pos_df.drop("out_of_bounds")
 
     def _parse_coords(self, pos: GridCoordinate | GridCoordinates) -> DataFrame:
-        """Turn any way to write positions into a DataFrame with a column per dimension."""
+        """Turn any way to write positions into whole numbers, a column per dimension."""
         if isinstance(pos, DataFrame):
-            return self._df_reset_index(pos[self._pos_col_names], drop=True)
-        elif (
-            isinstance(pos, Collection)
-            and isinstance(pos[0], Collection)
-            and (len(pos[0]) == len(self._dimensions))
-        ):  # We only test the first coordinate for performance
-            # This means that we have a collection of coordinates
-            return self._df_constructor(
-                data=pos,
-                columns=self._pos_col_names,
-                dtypes={col: int for col in self._pos_col_names},
-            )
-        elif isinstance(pos, ArrayLike) and len(pos) == len(self._dimensions):
-            # This means that the sequence is already a sequence where each element is the
-            # sequence of coordinates for dimension i
-            for i, c in enumerate(pos):
-                if isinstance(c, slice):
-                    start = c.start if c.start is not None else 0
-                    step = c.step if c.step is not None else 1
-                    stop = c.stop if c.stop is not None else self._dimensions[i]
-                    pos[i] = self._srs_range(start=start, stop=stop, step=step)
-            return self._df_constructor(
-                data=[pos],
-                columns=self._pos_col_names,
-                dtypes={col: int for col in self._pos_col_names},
-            )
-        elif isinstance(pos, int) and len(self._dimensions) == 1:
-            return self._df_constructor(
-                data=[pos],
-                columns=self._pos_col_names,
-                dtypes={col: int for col in self._pos_col_names},
-            )
+            coords = pos.select(self._pos_col_names)
         else:
-            raise ValueError("Invalid coordinates")
+            array = np.asarray(pos)
+            if array.size == 0 or array.shape in ((), (len(self._dimensions),)):
+                array = array.reshape(-1, len(self._dimensions))  # At most one position
+            if (
+                array.shape[1:] != (len(self._dimensions),)
+                or array.dtype.kind not in "iuf"
+            ):
+                raise ValueError("Invalid coordinates")
+            coords = pl.DataFrame(array, schema=self._pos_col_names, orient="row")
+        whole = coords.cast(pl.Int64)
+        if sum(whole.null_count().row(0)) or not all(
+            (whole[col] == coords[col]).all() for col in self._pos_col_names
+        ):
+            raise ValueError("Positions must be whole numbers")
+        return whole
 
     def _place_or_move_agents(
         self,

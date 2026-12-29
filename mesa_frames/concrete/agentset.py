@@ -107,7 +107,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         new_agents = new_agents.with_columns(
             self.model._new_ids(len(new_agents)).alias("unique_id")
         )
-        self._df = self._concat(self._df, new_agents)
+        self._df = self._df_append(self._df, new_agents)
         # Keep the existing selection and mark the appended agents as active.
         self._mask = self._mask.extend_constant(True, len(new_agents))
         return self
@@ -223,7 +223,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             if b_mask.sum() != len(masked_df):
                 raise ValueError("Some agents are in the mask more than once.")
             masked_df = self.index.to_frame().join(
-                self._concat(self._df.filter(~b_mask), masked_df),
+                self._df_append(self._df.filter(~b_mask), masked_df),
                 on="unique_id",
                 how="left",
                 maintain_order="left",
@@ -244,29 +244,6 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             return pl.Series(name, values)
         # Through a Series, because a literal would make integers Int32
         return pl.Series(name, [values]).new_from_index(0, n)
-
-    @staticmethod
-    def _concat(old: pl.DataFrame, new: pl.DataFrame) -> pl.DataFrame:
-        """Put two parts of the agents below each other, with the types of ``old``.
-
-        Integers become floats if needed, but nothing else changes type.
-        """
-        casts = {}
-        for name, dtype in new.schema.items():
-            have = old.schema.get(name, dtype)
-            same_kind = have.base_type() == dtype.base_type()
-            if have == dtype or pl.Null in (have, dtype):
-                continue
-            if (
-                (have.is_integer() and dtype.is_integer())
-                or (have.is_float() and dtype.is_numeric())
-                or (have in (pl.Enum, pl.Categorical) and dtype == pl.String)
-                or (same_kind and not have.is_nested())
-            ):
-                casts[name] = have
-            elif not same_kind and not (have.is_numeric() and dtype.is_float()):
-                raise TypeError(f"'{name}' has values of type {have}, not {dtype}.")
-        return pl.concat([old, new.cast(casts)], how="diagonal_relaxed")
 
     def select(
         self,

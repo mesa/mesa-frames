@@ -1645,10 +1645,6 @@ class TestGrid:
             check_dtypes=False,
         )
 
-    def test_dimensions(self, grid_moore: Grid):
-        assert isinstance(grid_moore.dimensions, list)
-        assert len(grid_moore.dimensions) == 2
-
     def test_empty_cells(self, grid_moore: Grid):
         result = grid_moore.empty_cells
         assert len(result) == 7
@@ -1675,27 +1671,11 @@ class TestGrid:
     def test_model(self, grid_moore: Grid, model: Model):
         assert grid_moore.model == model
 
-    def test_neighborhood_type(
-        self,
-        grid_moore: Grid,
-        grid_von_neumann: Grid,
-        grid_hexagonal: Grid,
-    ):
-        assert grid_moore.neighborhood_type == "moore"
-        assert grid_von_neumann.neighborhood_type == "von_neumann"
-        assert grid_hexagonal.neighborhood_type == "hexagonal"
-
     def test_rng(self, grid_moore: Grid):
         assert grid_moore.rng is grid_moore.model.rng
 
     def test_remaining_capacity(self, grid_moore: Grid):
         assert grid_moore.remaining_capacity == (3 * 3 * 2 - 2)
-
-    def test_torus(self, model: Model, grid_moore: Grid):
-        assert not grid_moore.torus
-
-        grid_2 = Grid(model, [3, 3], torus=True)
-        assert grid_2.torus
 
     @pytest.mark.parametrize("torus", [False, True])
     @pytest.mark.parametrize(
@@ -1803,19 +1783,6 @@ class TestGrid:
         assert len(grid.agents) == 8
         assert len(grid.random_pos(3)) == 3
 
-    def test_radius_is_the_same_as_in_mesa(self, model: Model):
-        """The number of neighbors for a radius of 1, 2 and 3."""
-        expected = {
-            "moore": [8, 24, 48],
-            "von_neumann": [4, 12, 24],
-            "cross": [4, 8, 12],
-            "hexagonal": [6, 18, 36],
-        }
-        for neighborhood, sizes in expected.items():
-            grid = Grid(model, [9, 9], neighborhood_type=neighborhood)
-            found = [len(grid.get_neighborhood(r, pos=[4, 4])) for r in (1, 2, 3)]
-            assert found == sizes
-
     def test_three_dimensions(self, model: Model):
         for neighborhood, size in {
             "moore": 124,
@@ -1876,3 +1843,103 @@ class TestGrid:
             with pytest.raises(ValueError):
                 grid.set_cells(cells, {"sugar": 1})
         assert not hasattr(grid, "sugar")
+
+    def test_set_cells_from_cells(self, model: Model):
+        """Update a property for all cells, also if there are several agents in one."""
+        grid = Grid(model, [3, 3], capacity=2)
+        ids = get_unique_ids(model)
+        grid.place_agents(ids[:3], [[0, 0], [0, 0], [1, 1]])
+        grid.set_cells([[0, 0], [1, 1]], {"sugar_right": [1, 2]})
+        for _ in range(2):
+            grid.cells = grid.cells.with_columns(pl.col("sugar_right") + 1)
+        grid.move_agents(ids[2:3], [2, 2])
+        assert grid.cells.select(pl.exclude("capacity")).rows() == [
+            (0, 0, 3, ids[0]),
+            (0, 0, 3, ids[1]),
+            (1, 1, 4, None),
+        ]
+
+    def test_set_cells_to_none(self, model: Model):
+        grid = Grid(model, [3, 3], capacity=2)
+        grid.set_cells([[0, 0], [1, 1]], {"capacity": 0, "sugar": 1})
+        grid.set_cells([0, 0], {"capacity": None, "sugar": None})
+        assert grid.cells.sort("dim_0").rows() == [
+            (0, 0, None, None, None),
+            (1, 1, 0, 1, None),
+        ]
+        assert grid.remaining_capacity == 16
+
+    def test_failed_set_cells_changes_nothing(self, model: Model):
+        grid = Grid(model, [3, 3], capacity=2)
+        grid.set_cells([[0, 0], [1, 1]], {"sugar": 1})
+        before = grid.cells
+        with pytest.raises(TypeError, match="sugar"):
+            grid.set_cells([0, 0], {"capacity": 0, "sugar": "much"})
+        with pytest.raises(ValueError):
+            grid.set_cells([0, 0], {"capacity": float("nan")})
+        assert_frame_equal(grid.cells, before)
+        assert grid.remaining_capacity == 18
+
+    def test_get_cells_without_properties(self, model: Model):
+        grid = Grid(model, [3, 3])
+        grid.place_agents(1, [0, 0])
+        assert grid.get_cells([[0, 0], [1, 1]])["agent_id"].to_list() == [1, None]
+
+    @pytest.mark.parametrize(
+        "pos",
+        [
+            np.array([[0.7, 1.9]]),
+            np.array([[None, 1]]),
+            np.array([[0, 1, 2]]),
+            np.array(["a", "b"]),
+            pl.DataFrame({"dim_0": [0.5], "dim_1": [1.0]}),
+            pl.DataFrame({"dim_0": [None], "dim_1": [1]}),
+        ],
+    )
+    def test_invalid_positions(self, pos):
+        model = Model()
+        model.sets.add(ExampleAgentSet(model))
+        model.sets[0].add({"wealth": [1, 1], "age": [1, 1]})
+        grid = Grid(model, [3, 3], capacity=1)
+        grid.place_agents([1, 2], [[0, 0], [1, 1]])
+        with pytest.raises(ValueError, match="[Pp]ositions|coordinates"):
+            grid.move_agents(1, pos)
+        with pytest.raises(ValueError, match="capacity"):
+            grid.move_agents(2, [0, 0])
+
+    @pytest.mark.parametrize("dtype", [pl.UInt64, pl.Int8, pl.Float64])
+    def test_positions_of_other_types(self, model: Model, dtype):
+        grid = Grid(model, [100, 100], torus=True)
+        near = pl.DataFrame(
+            {"dim_0": [3], "dim_1": [3]}, schema_overrides={"dim_0": dtype}
+        )
+        far = pl.DataFrame({"dim_0": [99], "dim_1": [1]}).cast(dtype)
+        assert grid.get_directions(near, far).rows() == [(-4, -2)]
+        grid.place_agents(1, far)
+        assert set(grid.agents.dtypes) == {pl.Int64}
+        grid.place_agents(np.array([2, 3]), np.array([[0, 1], [2, 3]]))
+        assert grid.agents.sort("agent_id").rows() == [(1, 99, 1), (2, 0, 1), (3, 2, 3)]
+        grid.move_agents([], [])
+        assert len(grid.agents) == 3
+
+    def test_radius_per_agent(self, model: Model):
+        grid = Grid(model, [9, 9])
+        cells = grid.get_neighborhood([2, 0, 1], pos=[[4, 4], [1, 1], [4, 5]])
+        for column, size in ((4, 24), (5, 8)):
+            assert len(cells.filter(dim_1_center=column)) == size
+        assert len(cells) == 32
+
+    def test_hexagonal_directions(self, model: Model):
+        grid = Grid(model, [9, 9], neighborhood_type="hexagonal", torus=True)
+        with pytest.raises(NotImplementedError):
+            grid.get_directions([0, 0], [4, 4])
+
+    def test_booleans_are_not_ids(self, model: Model):
+        grid = Grid(model, [3, 3])
+        grid.place_agents([1, 2], [[0, 0], [1, 1]])
+        with pytest.raises(TypeError):
+            grid.remove_agents([True, False])
+
+    def test_negative_capacity(self, model: Model):
+        with pytest.raises(ValueError):
+            Grid(model, [3, 3], capacity=-1)

@@ -53,7 +53,7 @@ print(model.time, model.sets["MoneyAgents"].df)
 
 ## Grid 🌐
 
-A `Grid` holds the positions of the agents and the properties of the cells. Agents that are removed from their set leave the grid as well.
+A `Grid` holds the positions of the agents and the properties of the cells. Agents that are removed from their set leave `model.space` as well.
 
 ```python
 class GridWorld(Model):

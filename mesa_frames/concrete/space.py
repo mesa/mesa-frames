@@ -168,7 +168,7 @@ class Grid(AbstractGrid, PolarsMixin):
         default = np.inf if self._capacity is None else self._capacity
         capacity = cells["capacity"].cast(pl.Float64).fill_null(default).to_numpy()
         new_capacity = capacity - agents_in_cells[index]
-        if (new_capacity < 0).any():
+        if not (new_capacity >= 0).all():  # Also if it's not a number
             raise ValueError(
                 "New capacity of a cell cannot be less than the number of agents in it."
             )
