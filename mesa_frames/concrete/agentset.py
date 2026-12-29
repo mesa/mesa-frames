@@ -90,9 +90,9 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
 
         Parameters
         ----------
-        model : "mesa_frames.concrete.model.Model"
+        model : mesa_frames.concrete.model.Model
             The model that the agent set belongs to.
-        name : str | None, optional
+        name : str | None
             Name for this agent set. If None, class name is used.
             Will be converted to snake_case if in camelCase.
         """
@@ -112,7 +112,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         new_name : str
             Desired new name.
 
-        inplace : bool, optional
+        inplace : bool
             Whether to perform the rename in place. If False, a renamed copy is
             returned, by default True.
 
@@ -160,7 +160,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         ----------
         agents : pl.DataFrame | Sequence[Any] | dict[str, Any]
             The agents to add.
-        inplace : bool, optional
+        inplace : bool
             Whether to add the agents in place, by default True.
 
         Returns
@@ -205,16 +205,11 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             self._generate_unique_ids(len(new_agents)).alias("unique_id")
         )
 
-        # If self._mask is pl.Expr, then new mask is the same.
-        # If self._mask is pl.Series[bool], then new mask has to be updated.
-        originally_empty = len(obj._df) == 0
-        if isinstance(obj._mask, pl.Series) and not originally_empty:
-            original_active_indices = obj._df.filter(obj._mask)["unique_id"]
-
         obj._df = pl.concat([obj._df, new_agents], how="diagonal_relaxed")
 
-        if isinstance(obj._mask, pl.Series) and not originally_empty:
-            obj._update_mask(original_active_indices, new_agents["unique_id"])
+        # Keep the existing selection and mark the appended agents as active.
+        if isinstance(obj._mask, pl.Series):
+            obj._mask = obj._mask.extend_constant(True, len(new_agents))
 
         return obj
 
