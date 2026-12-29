@@ -624,11 +624,12 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
             return
 
         if isinstance(key, str):
-            # Single string keys could be attribute names or mask literals
-            if key in set(mask_literals):
-                self.set(attr_names=None, mask=key, values=values)
-            else:
-                self.set(attr_names=key, values=values)
+            if key in mask_literals:
+                raise KeyError(
+                    f"'{key}' is a mask, not a column. "
+                    f"Use agents['{key}', column] to set a column of these agents."
+                )
+            self.set(attr_names=key, values=values)
             return
 
         if isinstance(key, Collection) and all(isinstance(k, str) for k in key):

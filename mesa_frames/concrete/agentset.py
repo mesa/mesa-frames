@@ -348,8 +348,14 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             masked_df: pl.DataFrame, attr_name: str, values: Any
         ) -> pl.DataFrame:
             if isinstance(values, pl.DataFrame):
+                if values.width != 1:
+                    raise ValueError(
+                        f"'{attr_name}' takes one column, got {values.columns}."
+                    )
                 values_series = values.to_series()
-            elif isinstance(values, (pl.Expr, pl.Series, Collection)):
+            elif isinstance(values, (pl.Series, Collection)) and not isinstance(
+                values, str
+            ):
                 values_series = pl.Series(values)
             else:
                 values_series = pl.repeat(values, len(masked_df))
@@ -360,7 +366,14 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         if isinstance(attr_names, str) and values is not None:
             masked_df = process_single_attr(masked_df, attr_names, values)
         elif isinstance(attr_names, Collection) and values is not None:
-            if isinstance(values, Collection) and len(attr_names) == len(values):
+            if isinstance(values, pl.DataFrame):
+                for attribute in attr_names:
+                    masked_df = masked_df.with_columns(values[attribute])
+            elif (
+                isinstance(values, Collection)
+                and not isinstance(values, str)
+                and len(attr_names) == len(values)
+            ):
                 for attribute, val in zip(attr_names, values):
                     masked_df = process_single_attr(masked_df, attribute, val)
             else:
@@ -387,6 +400,8 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
             masked_df = masked_df.with_columns(unique_id_column)
 
         b_mask = obj._get_bool_mask(mask)
+        if b_mask.sum() != len(masked_df):
+            raise ValueError("Some agents are in the mask more than once.")
         non_masked_df = obj._df.filter(b_mask.not_())
         original_index = obj._df.select("unique_id")
         obj._df = pl.concat([non_masked_df, masked_df], how="diagonal_relaxed")
@@ -406,7 +421,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
         obj = self._get_obj(inplace)
         mask = obj._get_bool_mask(mask)
         if filter_func:
-            mask = mask & filter_func(obj)
+            mask = mask & obj._get_bool_mask(filter_func(obj))
         if n is not None:
             mask = (obj._df["unique_id"]).is_in(
                 obj._df.filter(mask).sample(n)["unique_id"]
@@ -454,13 +469,13 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
                 and mask.dtype == pl.Boolean
                 and len(mask) == len(self._df)
             ):
-                return mask
+                return mask.fill_null(False)
             return self._df["unique_id"].is_in(mask)
 
         if isinstance(mask, pl.Expr):
             if self._df.width == 0:
                 return pl.Series(dtype=pl.Boolean)
-            return self._df.with_columns(_mask=mask)["_mask"]
+            return self._df.with_columns(_mask=mask)["_mask"].fill_null(False)
         elif isinstance(mask, pl.Series):
             return bool_mask_from_series(mask)
         elif isinstance(mask, pl.DataFrame):

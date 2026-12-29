@@ -717,3 +717,56 @@ class TestMaskedDo:
         with pytest.raises(RuntimeError):
             wealth_agents.do("fail", mask=wealth_agents["wealth"] > 2)
         assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4]
+
+
+class TestSetValues:
+    @pytest.mark.parametrize(
+        "mask", [pl.col("age") > 3, pl.Series([True, None, False, True])]
+    )
+    def test_null_in_mask_is_false(self, wealth_agents: WealthAgents, mask):
+        wealth_agents["age"] = [5, None, 1, 4]
+        wealth_agents[mask, "wealth"] = 100
+        assert wealth_agents["wealth"].to_list() == [100, 2, 3, 100]
+        assert wealth_agents["age"].to_list() == [5, None, 1, 4]
+        wealth_agents.select(mask)
+        assert len(wealth_agents.active_agents) == 2
+        assert len(wealth_agents.inactive_agents) == 2
+
+    def test_null_from_filter_func(self, wealth_agents: WealthAgents):
+        wealth_agents["age"] = [5, None, 1, 4]
+        wealth_agents.select(filter_func=lambda a: a["age"] > 3, negate=True)
+        assert wealth_agents.active_agents["wealth"].to_list() == [2, 3]
+        # An expression works too
+        wealth_agents.select(filter_func=lambda a: pl.col("age") > 3)
+        assert wealth_agents.sort("age").active_agents["wealth"].to_list() == [4, 1]
+
+    def test_dataframe_values_match_by_name(self, wealth_agents: WealthAgents):
+        wealth_agents["age"] = [10, 20, 30, 40]
+        wealth_agents[["wealth", "age"]] += 1
+        assert wealth_agents["wealth"].to_list() == [2, 3, 4, 5]
+        assert wealth_agents["age"].to_list() == [11, 21, 31, 41]
+        wealth_agents["active", ["wealth", "age"]] = pl.DataFrame(
+            {"age": [1, 2], "wealth": [3, 4]}
+        )
+        assert wealth_agents["wealth"].to_list() == [2, 3, 3, 4]
+        assert wealth_agents["age"].to_list() == [11, 21, 1, 2]
+        with pytest.raises(ValueError, match="takes one column"):
+            wealth_agents["age"] = wealth_agents[["wealth", "age"]]
+
+    def test_string_value(self, wealth_agents: WealthAgents):
+        wealth_agents[["state", "next"]] = "SI"
+        assert wealth_agents["state"].to_list() == ["SI"] * 4
+        wealth_agents["active", "state"] = "R"
+        assert wealth_agents["state"].to_list() == ["SI", "SI", "R", "R"]
+
+    def test_repeated_id_raises(self, wealth_agents: WealthAgents):
+        ids = wealth_agents["unique_id"][[0, 0, 1]]
+        with pytest.raises(ValueError, match="more than once"):
+            wealth_agents[ids, "wealth"] += 1
+        assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4]
+
+    @pytest.mark.parametrize("key", ["active", "all"])
+    def test_mask_name_is_not_a_column(self, wealth_agents: WealthAgents, key: str):
+        with pytest.raises(KeyError, match="is a mask"):
+            wealth_agents[key] = False
+        assert wealth_agents["wealth"].to_list() == [1, 2, 3, 4]
