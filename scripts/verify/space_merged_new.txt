@@ -1,0 +1,45 @@
+moore r=1 torus=False one centre                        ['rows 8 distinct 8 disc 8 =disc=rays']
+moore r=2 torus=False one centre                        ['rows 16 distinct 16 disc 24 =rays']
+moore r=3 torus=False one centre                        ['rows 24 distinct 24 disc 48 =rays']
+moore r=1 torus=False two adjacent centres              ['rows 8 distinct 8 disc 8 =disc=rays', 'rows 8 distinct 8 disc 8 =disc=rays']
+moore r=1 torus=True one centre                         ['rows 8 distinct 8 disc 8 =disc=rays']
+moore r=2 torus=True one centre                         ['rows 16 distinct 16 disc 24 =rays']
+moore r=3 torus=True one centre                         ['rows 24 distinct 24 disc 48 =rays']
+moore r=1 torus=True two adjacent centres               ['rows 4 distinct 4 disc 8 ', 'rows 8 distinct 8 disc 8 =disc=rays']
+von_neumann r=1 torus=False one centre                  ['rows 4 distinct 4 disc 4 =disc=rays']
+von_neumann r=2 torus=False one centre                  ['rows 8 distinct 8 disc 12 =rays']
+von_neumann r=3 torus=False one centre                  ['rows 12 distinct 12 disc 24 =rays']
+von_neumann r=1 torus=False two adjacent centres        ['rows 4 distinct 4 disc 4 =disc=rays', 'rows 4 distinct 4 disc 4 =disc=rays']
+von_neumann r=1 torus=True one centre                   ['rows 4 distinct 4 disc 4 =disc=rays']
+von_neumann r=2 torus=True one centre                   ['rows 8 distinct 8 disc 12 =rays']
+von_neumann r=3 torus=True one centre                   ['rows 12 distinct 12 disc 24 =rays']
+von_neumann r=1 torus=True two adjacent centres         ['rows 4 distinct 4 disc 4 =disc=rays', 'rows 4 distinct 4 disc 4 =disc=rays']
+hexagonal r=1 torus=False one centre                    ['rows 6 distinct 6 disc 6 =disc']
+hexagonal r=2 torus=False one centre                    ['rows 18 distinct 15 disc 18 ']
+hexagonal r=3 torus=False one centre                    ['rows 36 distinct 29 disc 36 ']
+hexagonal r=1 torus=False two adjacent centres          ['rows 6 distinct 6 disc 6 =disc', 'rows 6 distinct 6 disc 6 =disc']
+hexagonal r=1 torus=True one centre                     ['rows 6 distinct 6 disc 6 =disc']
+hexagonal r=2 torus=True one centre                     ['rows 15 distinct 15 disc 18 ']
+hexagonal r=3 torus=True one centre                     ['rows 29 distinct 29 disc 36 ']
+hexagonal r=1 torus=True two adjacent centres           ['rows 5 distinct 5 disc 6 ', 'rows 5 distinct 5 disc 6 ']
+full 5x5, all agents, torus (want 200)                  ('rows get_neighborhood', 25, 'get_neighbors', 25)
+full 5x5, no torus (want 144)                           ('rows get_neighborhood', 144, 'get_neighbors', 25)
+hexagonal radius list [1,4]                             (56, 'want 6+', 50)
+swap 0<->2,1<->3 (want 2301)                            [2, 3, 0, 1]
+swap 0<->3,1<->2 (want 3210)                            [2, 3, 1, 0]
+place [-1,2]                                            ([(-1, 2)], 'rem', inf, 'neighbors of (0,0)', '')
+place [2,7]                                             IndexError index 7 is out of bounds for axis 1 with size 5
+place [-1,-1]                                           ValueError If the grid is non-toroidal, every position must be in-bound
+place [7,7]                                             ValueError If the grid is non-toroidal, every position must be in-bound
+torus place [-1,-1]                                     ([(-1, -1)], 'rem', inf, 'neighbors of (0,0)', 0)
+torus place [5,5]                                       IndexError index 5 is out of bounds for axis 0 with size 5
+move to [-1,0] (random-walk off edge)                   (-1, 0)
+torus move to [-1,0]                                    (-1, 0)
+capacity 1, three on one cell                           ([(2, 2), (2, 2), (2, 2)], 'rem', 22, 'neighbors of (0,0)', '')
+   full/available                                       ('full cells', 0, 'available', 24, 'empty', 24, [False])
+place_to_empty {}                                       TypeError Cannot cast array data from dtype('float64') to dtype('int64') according to the rule 'same_kind'
+place_to_empty {'capacity': 2}                          3
+place_to_available {}                                   TypeError Cannot cast array data from dtype('float64') to dtype('int64') according to the rule 'same_kind'
+place_to_available {'capacity': 2}                      3
+move_to_empty default                                   TypeError Cannot cast array data from dtype('float64') to dtype('int64') according to the rule 'same_kind'
+random_pos default                                      TypeError Cannot cast array data from dtype('float64') to dtype('int64') according to the rule 'same_kind'

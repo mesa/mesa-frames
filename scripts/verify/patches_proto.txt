@@ -1,0 +1,25 @@
+do(bump active, ids mask in other order)           ShapeError filter's length: 4 differs from that of the series: 2
+do(bump active, bool mask)                         ShapeError filter's length: 4 differs from that of the series: 2
+do(pick, w>2)                                      [1, 2, 3, 14]
+do(shuf, w>2)                                      ShapeError filter's length: 4 differs from that of the series: 2
+do(setshuf, w>2)                                   ShapeError filter's length: 4 differs from that of the series: 2
+do(srt, w>2)                                       ShapeError filter's length: 4 differs from that of the series: 2
+do(birthplace)                                     ([1, 2, 3, 4, 7, 7, 7, 7], 'grid', 8, 'cap ok', True)
+do(birthplace, w>2)                                ValueError Some agents are not in the model
+do(die)                                            ([1, 2, 3], 'grid', 4, 'cap ok', True)
+do(die, w>2)                                       ShapeError filter's length: 4 differs from that of the series: 2
+do(diespace)                                       ([1, 2, 3], 'grid', 3, 'cap ok', True)
+do(diespace, w>2)                                  ShapeError filter's length: 4 differs from that of the series: 2
+do(diespace2)                                      ValueError Some agents are not in the model
+do(diespace2, w>2)                                 ShapeError filter's length: 4 differs from that of the series: 2
+sets.do(remove, then space.remove_agents)          ValueError Some agents are not in the model
+do(die,mask,inplace=False)                         ShapeError filter's length: 4 differs from that of the series: 2
+sets.do(die,inplace=False)                         ('live', 4, 'grid', 4)
+a.copy(deep).remove()                              ('live', 4, 'grid', 4)
+select(pl.lit(True))                               4
+select(aggregate expr)                             4
+empty set: select(expr), then add                  ([1, 0], 1)
+select(expr>2), then w reversed (lazy: 4,3)        [4, 3]
+df setter reversed (want 4,3)                      [2, 1]
+a['s']='S'                                         ShapeError unable to add a column of length 0 to a DataFrame of height 4
+1M agents                                          move 664ms ids 7us set 24ms remove1000 119ms

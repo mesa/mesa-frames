@@ -1,0 +1,325 @@
+diff --git a/mesa_frames/abstract/space.py b/mesa_frames/abstract/space.py
+index ca1e816..77a8e91 100644
+--- a/mesa_frames/abstract/space.py
++++ b/mesa_frames/abstract/space.py
+@@ -1862,6 +1862,13 @@ class AbstractGrid(AbstractDiscreteSpace):
+     ) -> Self:
+         agents = self._get_ids_srs(agents)
+ 
++        if is_move and len(agents) and len(self._agents):
++            if __debug__ and not agents.is_in(self.model.sets.ids).all():
++                raise ValueError("Some agents are not present in the model")
++            pos = self._get_df_coords(pos)
++            if self._move_placed_agents(agents, pos):
++                return self
++
+         if __debug__:
+             # Warn if agents are already placed
+             if is_move:
+diff --git a/mesa_frames/concrete/agentset.py b/mesa_frames/concrete/agentset.py
+index 3f30104..c7e5085 100644
+--- a/mesa_frames/concrete/agentset.py
++++ b/mesa_frames/concrete/agentset.py
+@@ -205,17 +205,12 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+             self._generate_unique_ids(len(new_agents)).alias("unique_id")
+         )
+ 
+-        # If self._mask is pl.Expr, then new mask is the same.
+-        # If self._mask is pl.Series[bool], then new mask has to be updated.
+-        originally_empty = len(obj._df) == 0
+-        if isinstance(obj._mask, pl.Series) and not originally_empty:
+-            original_active_indices = obj._df.filter(obj._mask)["unique_id"]
+-
++        if isinstance(obj._mask, pl.Series):
++            obj._mask = pl.concat(
++                [obj._mask, pl.repeat(True, len(new_agents), eager=True)]
++            )
+         obj._df = pl.concat([obj._df, new_agents], how="diagonal_relaxed")
+ 
+-        if isinstance(obj._mask, pl.Series) and not originally_empty:
+-            obj._update_mask(original_active_indices, new_agents["unique_id"])
+-
+         return obj
+ 
+     @overload
+@@ -298,17 +293,47 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+         attr_names: IntoExpr | Iterable[IntoExpr] | None,
+         mask: AgentPolarsMask = None,
+     ) -> pl.Series | pl.DataFrame:
+-        masked_df = self._get_masked_df(mask)
+         if attr_names is None:
+             # Return all columns except unique_id
+-            return masked_df.select(pl.exclude("unique_id"))
+-        attr_names = self.df.select(attr_names).columns.copy()
+-        if not attr_names:
+-            return masked_df
+-        masked_df = masked_df.select(attr_names)
+-        if masked_df.shape[1] == 1:
+-            return masked_df[masked_df.columns[0]]
+-        return masked_df
++            attr_names = pl.exclude("unique_id")
++        elif isinstance(attr_names, Collection) and not attr_names:
++            return self._get_masked_df(mask)
++        elif not isinstance(attr_names, str) and not all(
++            isinstance(a, str) for a in attr_names
++        ):
++            attr_names = self.df.select(attr_names).columns
++        rows = self._get_rows(mask)
++        df = self._df.select(attr_names)
++        if rows is not None:
++            df = df[rows]
++        return df.to_series() if df.width == 1 else df
++
++    def _get_rows(self, mask: AgentPolarsMask = None) -> pl.Series | None:
++        """Row numbers of the agents in ``mask``, in its order. None means all rows."""
++        if mask is None or (isinstance(mask, str) and mask == "all"):
++            return None
++        if isinstance(mask, str) and mask == "active":
++            mask = self._mask
++        if isinstance(mask, pl.Expr):
++            mask = self._df.select(mask).to_series()
++        elif isinstance(mask, pl.DataFrame):
++            mask = mask["unique_id"] if "unique_id" in mask.columns else mask.to_series()
++        elif not isinstance(mask, pl.Series):
++            ids = mask if isinstance(mask, Collection) else [mask]
++            mask = pl.Series(ids, dtype=pl.UInt64)
++        if mask.dtype == pl.Boolean:
++            if len(mask) != len(self._df):
++                raise ValueError("A boolean mask must have one value per agent.")
++            return mask.arg_true()
++        rows = mask.to_frame("unique_id").join(
++            self._df.select("unique_id").with_row_index("_row"),
++            on="unique_id",
++            how="left",
++            maintain_order="left",
++        )["_row"]
++        if rows.has_nulls():
++            raise KeyError("Some 'unique_id' of mask are not present in this AgentSet.")
++        return rows
+ 
+     def remove(self, agents: PolarsIdsLike | AgentMask, inplace: bool = True) -> Self:
+         if isinstance(agents, str) and agents == "active":
+@@ -316,13 +341,16 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+         if agents is None or (isinstance(agents, Iterable) and len(agents) == 0):
+             return self._get_obj(inplace)
+         obj = self._get_obj(inplace)
+-        # Normalize to Series of unique_ids
+-        ids = obj._df_index(obj._get_masked_df(agents), "unique_id")
+-        # Validate presence
+-        if not ids.is_in(obj._df["unique_id"]).all():
+-            raise KeyError("Some 'unique_id' of mask are not present in this AgentSet.")
+-        # Remove by ids
+-        return obj._discard(ids)
++        rows = obj._get_rows(agents)
++        keep = np.zeros(len(obj._df), dtype=bool)
++        if rows is not None:
++            keep[:] = True
++            keep[rows.to_numpy()] = False
++        keep = pl.Series(keep)
++        obj._df = obj._df.filter(keep)
++        if isinstance(obj._mask, pl.Series):
++            obj._mask = obj._mask.filter(keep)
++        return obj
+ 
+     def set(
+         self,
+@@ -332,54 +360,70 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+         inplace: bool = True,
+     ) -> Self:
+         obj = self._get_obj(inplace)
+-        masked_df = obj._get_masked_df(mask)
+-
+         if not attr_names:
+-            attr_names = masked_df.columns
+-            attr_names.remove("unique_id")
+-
+-        def process_single_attr(
+-            masked_df: pl.DataFrame, attr_name: str, values: Any
+-        ) -> pl.DataFrame:
+-            if isinstance(values, pl.DataFrame):
+-                values_series = values.to_series()
+-            elif isinstance(values, (pl.Expr, pl.Series, Collection)):
+-                values_series = pl.Series(values)
+-            else:
+-                values_series = pl.repeat(values, len(masked_df))
+-            return masked_df.with_columns(values_series.alias(attr_name))
+-
+-        if isinstance(attr_names, str) and values is not None:
+-            masked_df = process_single_attr(masked_df, attr_names, values)
++            attr_names = [c for c in obj._df.columns if c != "unique_id"]
++        if isinstance(attr_names, dict):
++            new = attr_names
++        elif isinstance(attr_names, str) and values is not None:
++            new = {attr_names: values}
+         elif isinstance(attr_names, Collection) and values is not None:
+             if isinstance(values, Collection) and len(attr_names) == len(values):
+-                for attribute, val in zip(attr_names, values):
+-                    masked_df = process_single_attr(masked_df, attribute, val)
++                new = dict(zip(attr_names, values))
+             else:
+-                for attribute in attr_names:
+-                    masked_df = process_single_attr(masked_df, attribute, values)
+-        elif isinstance(attr_names, dict):
+-            for key, val in attr_names.items():
+-                masked_df = process_single_attr(masked_df, key, val)
++                new = dict.fromkeys(attr_names, values)
+         else:
+             raise ValueError(
+                 "attr_names must be a string, a collection of string or a dictionary with columns as keys and values."
+             )
+-        unique_id_column = None
+-        if "unique_id" not in obj._df:
+-            unique_id_column = self._generate_unique_ids(len(masked_df)).alias(
+-                "unique_id"
+-            )
+-            obj._df = obj._df.with_columns(unique_id_column)
+-            masked_df = masked_df.with_columns(unique_id_column)
+-        b_mask = obj._get_bool_mask(mask)
+-        non_masked_df = obj._df.filter(b_mask.not_())
+-        original_index = obj._df.select("unique_id")
+-        obj._df = pl.concat([non_masked_df, masked_df], how="diagonal_relaxed")
+-        obj._df = original_index.join(obj._df, on="unique_id", how="left")
+-        obj._update_mask(original_index["unique_id"], unique_id_column)
++        if isinstance(obj._mask, pl.Expr):
++            # the selection was made on the values before this write
++            obj._mask = obj._get_rows_mask()
++        rows = obj._get_rows(mask)
++        n = len(obj._df) if rows is None else len(rows)
++        if rows is not None:
++            hit = np.zeros(len(obj._df), dtype=bool)
++            hit[rows.to_numpy()] = True
++            if np.count_nonzero(hit) != n:
++                raise ValueError("An agent is in the mask more than once.")
++        columns = []
++        for name, value in new.items():
++            if isinstance(value, pl.DataFrame):
++                value = value.to_series()
++            elif not isinstance(value, pl.Series):
++                many = isinstance(value, Collection) and not isinstance(value, str)
++                value = (
++                    pl.Series(value) if many else pl.repeat(value, n, eager=True)
++                )
++            if len(value) != n and obj._df.width:
++                raise ValueError(f"{name!r} takes {n} values, got {len(value)}.")
++            if rows is not None:
++                if name in obj._df.columns:
++                    old = obj._df[name]
++                    if old.dtype != value.dtype:
++                        both = pl.concat(
++                            [old.head(0).to_frame("x"), value.head(0).to_frame("x")],
++                            how="vertical_relaxed",
++                        )["x"].dtype
++                        old, value = old.cast(both), value.cast(both)
++                else:
++                    old = pl.repeat(None, len(obj._df), dtype=value.dtype, eager=True)
++                value = old.clone().scatter(rows, value)
++            columns.append(value.alias(name))
++        if obj._df.is_empty() and "unique_id" not in obj._df:
++            columns.append(obj._generate_unique_ids(len(columns[0])).alias("unique_id"))
++            obj._df = pl.DataFrame(columns)
++            obj._mask = pl.repeat(True, len(obj._df), eager=True)
++        else:
++            obj._df = obj._df.with_columns(columns)
+         return obj
+ 
++    def _get_rows_mask(self) -> pl.Series:
++        """The selection as a boolean Series."""
++        if isinstance(self._mask, pl.Expr):
++            m = self._df.select(self._mask).to_series()
++            return m if len(m) == len(self._df) else pl.repeat(True, len(self._df), eager=True)
++        return self._mask
++
+     def select(
+         self,
+         mask: AgentPolarsMask = None,
+diff --git a/mesa_frames/concrete/mixin.py b/mesa_frames/concrete/mixin.py
+index 4900536..a807b13 100644
+--- a/mesa_frames/concrete/mixin.py
++++ b/mesa_frames/concrete/mixin.py
+@@ -48,6 +48,7 @@ from __future__ import annotations
+ from collections.abc import Callable, Collection, Hashable, Iterator, Sequence
+ from typing import Any, Literal, overload
+ 
++import numpy as np
+ import polars as pl
+ 
+ from mesa_frames.abstract.mixin import DataFrameMixin
+@@ -623,7 +624,11 @@ class PolarsMixin(DataFrameMixin):
+     ) -> pl.Series:
+         if dtype is not None:
+             dtype = self._dtypes_mapping[dtype]
+-        return pl.Series(name=name, values=list(data), dtype=dtype)
++        if isinstance(data, pl.Series):
++            return data.alias(name) if dtype in (None, data.dtype) else data.alias(name).cast(dtype)
++        if not isinstance(data, np.ndarray):
++            data = list(data)
++        return pl.Series(name=name, values=data, dtype=dtype)
+ 
+     def _srs_contains(
+         self,
+diff --git a/mesa_frames/concrete/space.py b/mesa_frames/concrete/space.py
+index 4f55a68..692bc4d 100644
+--- a/mesa_frames/concrete/space.py
++++ b/mesa_frames/concrete/space.py
+@@ -97,8 +97,26 @@ class Grid(AbstractGrid, PolarsMixin):
+         condition: Callable[[np.ndarray], np.ndarray],
+         respect_capacity: bool = True,
+     ) -> pl.DataFrame:
++        cap = self._cells_capacity
++        flat = np.flatnonzero(condition(cap))
++        if (
++            n is not None
++            and with_replacement
++            and respect_capacity
++            and condition != self._full_cell_condition
++            and (cap.ravel()[flat] == 1).all()
++        ):
++            # Every cell can be used once: that is sampling without replacement
++            assert n <= len(flat), (
++                "Requested sample size exceeds the total available capacity."
++            )
++            flat = flat[self.random.choice(len(flat), size=n, replace=False)]
++            return pl.DataFrame(
++                dict(zip(self._pos_col_names, np.unravel_index(flat, cap.shape)))
++            )
++
+         # Get the coordinates of cells that meet the condition
+-        coords = np.array(np.where(condition(self._cells_capacity))).T
++        coords = np.column_stack(np.unravel_index(flat, cap.shape))
+ 
+         if respect_capacity and condition != self._full_cell_condition:
+             capacities = self._cells_capacity[tuple(coords.T)]
+@@ -161,6 +179,33 @@ class Grid(AbstractGrid, PolarsMixin):
+         )
+         return sampled_cells
+ 
++    def _move_placed_agents(self, agents: pl.Series, pos_df: pl.DataFrame) -> bool:
++        """Move agents that are all on the grid. False if that isn't the case."""
++        if len(agents) == len(self._agents) and (agents == self._agents["agent_id"]).all():
++            rows = None
++        else:
++            rows = agents.to_frame("agent_id").join(
++                self._agents.select("agent_id").with_row_index("_row"),
++                on="agent_id",
++                how="left",
++                maintain_order="left",
++            )["_row"]
++            if rows.has_nulls() or len(rows) != len(pos_df) or rows.n_unique() != len(rows):
++                return False
++        if len(pos_df) != len(agents):
++            return False
++        names = self._pos_col_names
++        old = self._agents.select(names)
++        if rows is not None:
++            old = old[rows]
++        new = pos_df.select(pl.col(c).cast(self._agents.schema[c]) for c in names)
++        np.add.at(self._cells_capacity, tuple(old[c].to_numpy() for c in names), 1)
++        np.add.at(self._cells_capacity, tuple(new[c].to_numpy() for c in names), -1)
++        if rows is not None:
++            new = [self._agents[c].clone().scatter(rows, new[c]) for c in names]
++        self._agents = self._agents.with_columns(new)
++        return True
++
+     def _update_capacity_agents(
+         self,
+         agents: pl.DataFrame | pl.Series,

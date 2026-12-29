@@ -1,0 +1,390 @@
+TREE \triage\mesa_frames\__init__.py polars 1.36.1
+i207_set_first_column                      (4, 2)
+add_twice_on_fresh_set                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+active_agents_after_first_add              RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+remove_after_first_add                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i204_register_empty_then_populate_ids      RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+registry_ids_after_birth                   RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+empty_ops_index_pos_contains_do_remove     {'index': 'ColumnNotFoundError', 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           ('got', 18, 36, 'scalar-radius ref', 6, 60)
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+add_broadcast_one                          2
+i89_dunder_iadd                            RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+--- space
+register_empty_populate_place_ids          RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+birth_place_new_id                         RAISES ValueError: Some agents are not present in the model
+birth_place_whole_set                      RAISES ValueError: Some agents are not present in the model
+death_grid                                 ('dead agent still on grid:', True, 'registry ids', 2, 'contains dead', 1)
+death_registry                             ('after registry.remove(set): on grid', 0, 'ids', 0)
+pos                                        ('pos before place', (2, 3))
+pos_after_sort                             ([(17532960557476522085, 1, 1), (9441442522235856126, 2, 2)], [(9441442522235856126, 2, 2), (17532960557476522085, 1, 1)], [(17532960557476522085, 2), (9441442522235856126, 1)])
+move_to_empty                              2
+TREE \triage\mesa_frames\__init__.py polars 2.2.0
+i207_set_first_column                      RAISES ShapeError: can't broadcast Series 'w' of length 4 to length 0
+add_twice_on_fresh_set                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+active_agents_after_first_add              RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+remove_after_first_add                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i204_register_empty_then_populate_ids      RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+registry_ids_after_birth                   RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+empty_ops_index_pos_contains_do_remove     {'index': 'ColumnNotFoundError', 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           RAISES ShapeError: cannot concat dataframes with different heights in 'strict' mode
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+add_broadcast_one                          2
+i89_dunder_iadd                            RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+--- space
+register_empty_populate_place_ids          RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+birth_place_new_id                         RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+birth_place_whole_set                      RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+death_grid                                 RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+death_registry                             RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+pos                                        RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+pos_after_sort                             RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+move_to_empty                              RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+TREE \triage-wt\206\mesa_frames\__init__.py polars 1.36.1
+i207_set_first_column                      (4, 2)
+add_twice_on_fresh_set                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+active_agents_after_first_add              RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+remove_after_first_add                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        (1, 0)
+i204_register_empty_then_populate_ids      ('registry ids expect 2:', 0)
+registry_ids_after_birth                   RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+empty_ops_index_pos_contains_do_remove     {'index': 0, 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        1
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: "w" not found
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           ('got', 18, 36, 'scalar-radius ref', 6, 60)
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+add_broadcast_one                          2
+i89_dunder_iadd                            RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+--- space
+register_empty_populate_place_ids          RAISES ValueError: Some agents are not present in the model
+birth_place_new_id                         RAISES ValueError: Some agents are not present in the model
+birth_place_whole_set                      RAISES ValueError: Some agents are not present in the model
+death_grid                                 ('dead agent still on grid:', True, 'registry ids', 2, 'contains dead', 1)
+death_registry                             ('after registry.remove(set): on grid', 0, 'ids', 0)
+pos                                        ('pos before place', (2, 3))
+pos_after_sort                             ([(17532960557476522085, 1, 1), (9441442522235856126, 2, 2)], [(9441442522235856126, 2, 2), (17532960557476522085, 1, 1)], [(17532960557476522085, 2), (9441442522235856126, 1)])
+move_to_empty                              2
+TREE \triage-wt\206\mesa_frames\__init__.py polars 2.2.0
+i207_set_first_column                      RAISES ShapeError: can't broadcast Series 'w' of length 4 to length 0
+add_twice_on_fresh_set                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+active_agents_after_first_add              RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+remove_after_first_add                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        (1, 0)
+i204_register_empty_then_populate_ids      ('registry ids expect 2:', 0)
+registry_ids_after_birth                   RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+empty_ops_index_pos_contains_do_remove     {'index': 0, 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        1
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: "w" not found
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           RAISES ShapeError: cannot concat dataframes with different heights in 'strict' mode
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+add_broadcast_one                          2
+i89_dunder_iadd                            RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+--- space
+register_empty_populate_place_ids          RAISES ValueError: Some agents are not present in the model
+birth_place_new_id                         RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+birth_place_whole_set                      RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+death_grid                                 RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+death_registry                             RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+pos                                        RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+pos_after_sort                             RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+move_to_empty                              RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+TREE \triage-wt\211\mesa_frames\__init__.py polars 1.36.1
+i207_set_first_column                      (4, 2)
+add_twice_on_fresh_set                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+active_agents_after_first_add              RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+remove_after_first_add                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i204_register_empty_then_populate_ids      RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+registry_ids_after_birth                   RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+empty_ops_index_pos_contains_do_remove     {'index': 'ColumnNotFoundError', 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           ('got', 6, 60, 'scalar-radius ref', 6, 60)
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+add_broadcast_one                          2
+i89_dunder_iadd                            RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+--- space
+register_empty_populate_place_ids          RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+birth_place_new_id                         RAISES ValueError: Some agents are not present in the model
+birth_place_whole_set                      RAISES ValueError: Some agents are not present in the model
+death_grid                                 ('dead agent still on grid:', True, 'registry ids', 2, 'contains dead', 1)
+death_registry                             ('after registry.remove(set): on grid', 0, 'ids', 0)
+pos                                        ('pos before place', (2, 3))
+pos_after_sort                             ([(17532960557476522085, 1, 1), (9441442522235856126, 2, 2)], [(9441442522235856126, 2, 2), (17532960557476522085, 1, 1)], [(17532960557476522085, 2), (9441442522235856126, 1)])
+move_to_empty                              2
+TREE \triage-wt\211\mesa_frames\__init__.py polars 2.2.0
+i207_set_first_column                      (4, 2)
+add_twice_on_fresh_set                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+active_agents_after_first_add              RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+remove_after_first_add                     RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i204_register_empty_then_populate_ids      RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+registry_ids_after_birth                   RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+empty_ops_index_pos_contains_do_remove     {'index': 'ColumnNotFoundError', 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           ('got', 6, 60, 'scalar-radius ref', 6, 60)
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+add_broadcast_one                          2
+i89_dunder_iadd                            RAISES ShapeError: filter's length: 0 differs from that of the series: 4
+--- space
+register_empty_populate_place_ids          RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+birth_place_new_id                         RAISES ValueError: Some agents are not present in the model
+birth_place_whole_set                      RAISES ValueError: Some agents are not present in the model
+death_grid                                 ('dead agent still on grid:', True, 'registry ids', 2, 'contains dead', 1)
+death_registry                             ('after registry.remove(set): on grid', 0, 'ids', 0)
+pos                                        ('pos before place', (2, 3))
+pos_after_sort                             ([(17532960557476522085, 1, 1), (9441442522235856126, 2, 2)], [(9441442522235856126, 2, 2), (17532960557476522085, 1, 1)], [(17532960557476522085, 2), (9441442522235856126, 1)])
+move_to_empty                              2
+TREE \triage-wt\212\mesa_frames\__init__.py polars 1.36.1
+i207_set_first_column                      (4, 2)
+add_twice_on_fresh_set                     [1, 2, 3, 4, 5, 6]
+active_agents_after_first_add              4
+remove_after_first_add                     [2, 3, 4]
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i204_register_empty_then_populate_ids      RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+registry_ids_after_birth                   ('expect 5:', 4, 'contains new:', False)
+empty_ops_index_pos_contains_do_remove     {'index': 'ColumnNotFoundError', 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           ('got', 18, 36, 'scalar-radius ref', 6, 60)
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    (1, 1)
+add_broadcast_one                          3
+i89_dunder_iadd                            5
+--- space
+register_empty_populate_place_ids          RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+birth_place_new_id                         RAISES ValueError: Some agents are not present in the model
+birth_place_whole_set                      RAISES ValueError: Some agents are not present in the model
+death_grid                                 ('dead agent still on grid:', True, 'registry ids', 2, 'contains dead', 1)
+death_registry                             ('after registry.remove(set): on grid', 0, 'ids', 0)
+pos                                        ('pos before place', (2, 3))
+pos_after_sort                             ([(17532960557476522085, 1, 1), (9441442522235856126, 2, 2)], [(9441442522235856126, 2, 2), (17532960557476522085, 1, 1)], [(17532960557476522085, 2), (9441442522235856126, 1)])
+move_to_empty                              2
+TREE \triage-wt\212\mesa_frames\__init__.py polars 2.2.0
+i207_set_first_column                      RAISES ShapeError: can't broadcast Series 'w' of length 4 to length 0
+add_twice_on_fresh_set                     [1, 2, 3, 4, 5, 6]
+active_agents_after_first_add              4
+remove_after_first_add                     [2, 3, 4]
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i204_register_empty_then_populate_ids      RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+registry_ids_after_birth                   ('expect 5:', 4, 'contains new:', False)
+empty_ops_index_pos_contains_do_remove     {'index': 'ColumnNotFoundError', 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           RAISES ShapeError: cannot concat dataframes with different heights in 'strict' mode
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    (1, 1)
+add_broadcast_one                          3
+i89_dunder_iadd                            5
+--- space
+register_empty_populate_place_ids          RAISES ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+birth_place_new_id                         RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+birth_place_whole_set                      RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+death_grid                                 RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+death_registry                             RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+pos                                        RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+pos_after_sort                             RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+move_to_empty                              RAISES ShapeError: can't broadcast Series 'w' of length 2 to length 0
+TREE \triage-wt\combo\mesa_frames\__init__.py polars 1.36.1
+i207_set_first_column                      (4, 2)
+add_twice_on_fresh_set                     [1, 2, 3, 4, 5, 6]
+active_agents_after_first_add              4
+remove_after_first_add                     [2, 3, 4]
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        (1, 0)
+i204_register_empty_then_populate_ids      ('registry ids expect 2:', 0)
+registry_ids_after_birth                   ('expect 5:', 4, 'contains new:', False)
+empty_ops_index_pos_contains_do_remove     {'index': 0, 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        1
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: "w" not found
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           ('got', 6, 60, 'scalar-radius ref', 6, 60)
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    (1, 1)
+add_broadcast_one                          3
+i89_dunder_iadd                            5
+--- space
+register_empty_populate_place_ids          RAISES ValueError: Some agents are not present in the model
+birth_place_new_id                         RAISES ValueError: Some agents are not present in the model
+birth_place_whole_set                      RAISES ValueError: Some agents are not present in the model
+death_grid                                 ('dead agent still on grid:', True, 'registry ids', 2, 'contains dead', 1)
+death_registry                             ('after registry.remove(set): on grid', 0, 'ids', 0)
+pos                                        ('pos before place', (2, 3))
+pos_after_sort                             ([(17532960557476522085, 1, 1), (9441442522235856126, 2, 2)], [(9441442522235856126, 2, 2), (17532960557476522085, 1, 1)], [(17532960557476522085, 2), (9441442522235856126, 1)])
+move_to_empty                              2
+TREE \triage-wt\combo\mesa_frames\__init__.py polars 2.2.0
+i207_set_first_column                      (4, 2)
+add_twice_on_fresh_set                     [1, 2, 3, 4, 5, 6]
+active_agents_after_first_add              4
+remove_after_first_add                     [2, 3, 4]
+select_then_do_active                      [3, 4]
+select_then_sort                           ('expect {3,4}', [2, 1])
+select_then_shuffle                        ('expect {9,10}', [3, 7])
+select_then_set_unmasked                   ('expect [3,4]', [1, 2, 3, 4])
+select_then_set_active                     ('expect 2 active', 4)
+i204_register_empty                        (1, 0)
+i204_register_empty_then_populate_ids      ('registry ids expect 2:', 0)
+registry_ids_after_birth                   ('expect 5:', 4, 'contains new:', False)
+empty_ops_index_pos_contains_do_remove     {'index': 0, 'contains': 'ColumnNotFoundError', 'do': 0, 'get': (0, 0), 'shuffle': 0, 'select': 0, 'iter': [], 'repr': 25, 'scalar_set': (0, 2), 'add0': (0, 2)}
+empty_step_in_model                        1
+i124_two_sets_same_type                    (['S', 'S_1'], {}, 'list')
+i162_key_by                                ('dict', ['S', 'T'])
+i177_datacollector_id                      ['w_S', 'step', 'seed', 'batch']
+dc_unique_id_reporter_workaround           ['id_S', 'w_S', 'step', 'seed', 'batch']
+dc_two_sets_different_size                 RAISES ShapeError: could not create a new DataFrame: height of column 'w_T' (2) does not match height of column 'w_S' (4)
+dc_two_sets_same_size                      ['w_S', 'w_T', 'step', 'seed', 'batch']
+dc_empty_set                               RAISES ColumnNotFoundError: "w" not found
+i159_seed                                  (7, 'AgentSetRegistry:no', 'S:no', 'Grid:no')
+seed_none_reset                            ('doc: None = reset with current seed ->', False)
+hex_radius_array                           ('got', 6, 60, 'scalar-radius ref', 6, 60)
+i82_agentset_movement                      ['_df_remove', 'remove']
+i61_model_copy                             False
+sequence_add_on_emptied                    (1, 1)
+add_broadcast_one                          3
+i89_dunder_iadd                            5
+--- space
+register_empty_populate_place_ids          RAISES ValueError: Some agents are not present in the model
+birth_place_new_id                         RAISES ValueError: Some agents are not present in the model
+birth_place_whole_set                      RAISES ValueError: Some agents are not present in the model
+death_grid                                 ('dead agent still on grid:', True, 'registry ids', 2, 'contains dead', 1)
+death_registry                             ('after registry.remove(set): on grid', 0, 'ids', 0)
+pos                                        ('pos before place', (2, 3))
+pos_after_sort                             ([(17532960557476522085, 1, 1), (9441442522235856126, 2, 2)], [(9441442522235856126, 2, 2), (17532960557476522085, 1, 1)], [(17532960557476522085, 2), (9441442522235856126, 1)])
+move_to_empty                              2

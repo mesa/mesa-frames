@@ -1,0 +1,13 @@
+Traceback (most recent call last):
+  File "<review>\scripts\ecosystem\bench_extra.py", line 49, in <module>
+    m=Model(1); a=Money(n,m); m.sets+=a; a.direct()
+                  ~~~~~^^^^^
+TypeError: Can't instantiate abstract class Money without an implementation for abstract method 'step'
+Traceback (most recent call last):
+  File "<review>\scripts\ecosystem\bench_extra.py", line 49, in <module>
+    m=Model(1); a=Money(n,m); m.sets+=a; a.direct()
+                  ~~~~~^^^^^
+TypeError: Can't instantiate abstract class Money without an implementation for abstract method 'step'
+mesa 1e6 agents, 1 int attribute: peak working set increase 468 MB
+mesa 1e6 agents, 1 int attribute: peak working set increase 251 MB
+mf 1e6 agents, 1 int attribute: peak working set increase 127 MB

@@ -1,0 +1,4 @@
+##### fixes-final locked
+<review>\src\fixes-final\mesa_frames\__init__.py 1.36.1
+80 seeds x 25 steps, failing seeds: 0
+done: {'add': 106, 'select': 92, 'place': 70, 'sort': 63, 'select_func': 61, 'select_n': 58, 'shuffle': 57, 'do_mix': 57, 'do_birth': 57, 'registry_copy': 54, 'remove': 53, 'grid_copy': 53, 'neigh': 51, 'set_scalar': 51, 'df_reverse': 51, 'do_birth_place': 50, 'do_bump': 49, 'do_die': 49, 'set_add': 49, 'registry_remove': 47, 'set_list': 47, 'set_cap': 46, 'set_multi': 46, 'copy': 46, 'set_dup': 45, 'remove_dup': 41, 'do_copy': 41, 'df_with': 40, 'to_empty': 40, 'do_walk': 38, 'discard': 36, 'move': 33, 'grid_remove': 30, 'to_available': 25, 'oob': 19, 'swap': 17}

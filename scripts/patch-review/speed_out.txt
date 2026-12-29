@@ -1,0 +1,76 @@
+##### verify-merged locked
+<review>\src\verify-merged\mesa_frames\__init__.py
+select expr                          0.00 ms
+sort                                 0.01 ms
+shuffle                              1.02 ms
+set active                           7.26 ms
+set all                              6.77 ms
+do                                   6.18 ms
+do masked                           16.27 ms
+ids                                  0.00 ms
+df setter                            0.13 ms
+move numpy                          51.87 ms
+move torus numpy                    48.18 ms
+move df                             44.48 ms
+neighborhood r1                     47.77 ms
+neighborhood r1 torus              108.20 ms
+neighborhood radius list           332.02 ms
+add+remove 100                      12.17 ms
+move_to_available 1000              38.65 ms
+##### fixes-final locked
+<review>\src\fixes-final\mesa_frames\__init__.py
+select expr                          0.13 ms
+sort                                 1.97 ms
+shuffle                              3.06 ms
+set active                           4.08 ms
+set all                              3.65 ms
+do                                   3.46 ms
+do masked                           14.87 ms
+ids                                  0.01 ms
+df setter                            0.93 ms
+move numpy                          51.10 ms
+move torus numpy                    48.94 ms
+move df                             45.45 ms
+neighborhood r1                     47.97 ms
+neighborhood r1 torus               47.07 ms
+neighborhood radius list           137.40 ms
+add+remove 100                      13.70 ms
+move_to_available 1000              40.80 ms
+##### verify-merged locked
+<review>\src\verify-merged\mesa_frames\__init__.py
+select expr                          0.00 ms
+sort                                 0.02 ms
+shuffle                              1.32 ms
+set active                           8.36 ms
+set all                              7.78 ms
+do                                   7.16 ms
+do masked                           19.73 ms
+ids                                  0.00 ms
+df setter                            0.15 ms
+move numpy                          53.69 ms
+move torus numpy                    53.79 ms
+move df                             58.00 ms
+neighborhood r1                     53.34 ms
+neighborhood r1 torus              122.84 ms
+neighborhood radius list           435.56 ms
+add+remove 100                      17.04 ms
+move_to_available 1000              50.45 ms
+##### fixes-final locked
+<review>\src\fixes-final\mesa_frames\__init__.py
+select expr                          0.16 ms
+sort                                 2.59 ms
+shuffle                              4.84 ms
+set active                           6.23 ms
+set all                              4.88 ms
+do                                   4.64 ms
+do masked                           19.62 ms
+ids                                  0.01 ms
+df setter                            1.24 ms
+move numpy                          55.71 ms
+move torus numpy                    53.72 ms
+move df                             52.38 ms
+neighborhood r1                     56.73 ms
+neighborhood r1 torus               52.34 ms
+neighborhood radius list           144.01 ms
+add+remove 100                      14.63 ms
+move_to_available 1000              37.72 ms

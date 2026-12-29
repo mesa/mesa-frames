@@ -1,0 +1,11 @@
+python 3.13.7 mesa 4.0.0a4.dev <review>\src\mesa\mesa\__init__.py
+      100       column-update init   0.001s       0.033 ms/step
+      100  objects-on-columns init   0.001s       0.138 ms/step
+     1000       column-update init   0.003s       0.037 ms/step
+     1000  objects-on-columns init   0.003s       1.497 ms/step
+    10000       column-update init   0.025s       0.086 ms/step
+    10000  objects-on-columns init   0.025s      17.374 ms/step
+   100000       column-update init   0.329s       1.716 ms/step
+   100000  objects-on-columns init   0.338s     250.845 ms/step
+  1000000       column-update init   4.289s      16.081 ms/step
+  1000000  objects-on-columns init   3.778s    3086.020 ms/step

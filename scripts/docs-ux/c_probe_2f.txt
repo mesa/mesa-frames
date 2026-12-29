@@ -1,0 +1,95 @@
+sets['Sheep'] is the set I made: Sheep
+total placed: 25
+remaining capacity (400-25=375): 375
+remove 5 sheep -> (len, placed, capacity, registry ids) expect (15,20,380,20): (15, 25, 375, 25)
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+add 3 newborns after registering, then place (expect 18,23,23): ValueError: Some agents are not present in the model
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+s.pos for all: (['unique_id', 'dim_0', 'dim_1'], 18)
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+move whole set to random_pos: ValueError: Some agents are not present in the model
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: RuntimeWarning Some agents are not present in the grid
+over-fill a cell: ValueError: Some agents are not present in the model
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: RuntimeWarning Some agents are not present in the grid
+registry do on one: ok
+remove all sheep: (0, ['energy', 'unique_id'], 2)
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+step with empty set: ok
+select on empty set: 0
+add to an emptied set: 1
+s -= mask expression (expect 0 left): 0
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+remove(boolean Series): 0
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+m.sets - Sheep: (1, 5)
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+add int column with float data: Float64
+add without a column: [(None, 14801006334365327517, 1)]
+cells df: shape: (0, 4)
+┌───────┬───────┬──────────┬──────────┐
+│ dim_0 ┆ dim_1 ┆ capacity ┆ agent_id │
+│ ---   ┆ ---   ┆ ---      ┆ ---      │
+│ i64   ┆ i64   ┆ f64      ┆ u64      │
+╞═══════╪═══════╪══════════╪══════════╡
+└───────┴───────┴──────────┴──────────┘
+get_cells(DataFrame): TypeError: the truth value of a DataFrame is ambiguous
+
+Hint: to check if a DataFrame contains any values, use `is_empty()`.
+set_cells whole grid: ['dim_0', 'dim_1', 'grass', 'capacity', 'agent_id']

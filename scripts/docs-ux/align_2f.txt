@@ -1,0 +1,33 @@
+df_mask                            order=[0, 1, 2] expected=[11, 22, 33, 4, 5, 6] got=[11, 22, 33, 4, 5, 6] OK
+ser_mask                           order=[0, 1, 2] expected=[11, 22, 33, 4, 5, 6] got=[11, 22, 33, 4, 5, 6] OK
+assign                             order=[0, 1, 2] expected=[10, 20, 30, 4, 5, 6] got=[10, 20, 30, 4, 5, 6] OK
+set_                               order=[0, 1, 2] expected=[10, 20, 30, 4, 5, 6] got=[10, 20, 30, 4, 5, 6] OK
+set_expr [0, 1, 2] -> TypeError Series constructor called with unsupported type 'Expr' for the `values` parameter
+df_mask                            order=[3, 0, 4] expected=[11, 2, 3, 44, 55, 6] got=[11, 2, 3, 44, 55, 6] OK
+ser_mask                           order=[3, 0, 4] expected=[11, 2, 3, 44, 55, 6] got=[11, 2, 3, 44, 55, 6] OK
+assign                             order=[3, 0, 4] expected=[10, 2, 3, 40, 50, 6] got=[10, 2, 3, 40, 50, 6] OK
+set_                               order=[3, 0, 4] expected=[10, 2, 3, 40, 50, 6] got=[10, 2, 3, 40, 50, 6] OK
+set_expr [3, 0, 4] -> TypeError Series constructor called with unsupported type 'Expr' for the `values` parameter
+df_mask                            order=[5, 4, 3, 2, 1, 0] expected=[11, 22, 33, 44, 55, 66] got=[11, 22, 33, 44, 55, 66] OK
+ser_mask                           order=[5, 4, 3, 2, 1, 0] expected=[11, 22, 33, 44, 55, 66] got=[11, 22, 33, 44, 55, 66] OK
+assign                             order=[5, 4, 3, 2, 1, 0] expected=[10, 20, 30, 40, 50, 60] got=[10, 20, 30, 40, 50, 60] OK
+set_                               order=[5, 4, 3, 2, 1, 0] expected=[10, 20, 30, 40, 50, 60] got=[10, 20, 30, 40, 50, 60] OK
+set_expr [5, 4, 3, 2, 1, 0] -> TypeError Series constructor called with unsupported type 'Expr' for the `values` parameter
+--- duplicates, reads, masks
+read s[ids[3,0],'wealth'] (expect 4,1) -> [4, 1] [1, 2, 3, 4, 5, 6]
+read dup ids [0,0] (expect 1,1) -> [1, 1] [1, 2, 3, 4, 5, 6]
+dup ids += 1 (numpy: +1; naive user: +2) -> None [2, 2, 2, 3, 4, 5, 6]
+bool mask = Series (expect 50,60 at end) -> None [1, 2, 3, 4, 50, 60]
+expr mask = 0 -> None [1, 2, 3, 4, 0, 0]
+s['wealth']=expr -> TypeError Series constructor called with unsupported type 'Expr' for the `values` parameter
+masked = expr -> TypeError Series constructor called with unsupported type 'Expr' for the `values` parameter
+typo column -> None [1, 2, 3, 4, 5, 6]
+unknown id -> KeyError "Some 'unique_id' of mask are not present in DataFrame 'unique_id'."
+numpy value -> None [0, 1, 2, 3, 4, 5]
+new col on a subset -> [None, True, None, None, None, None] [1, 2, 3, 4, 5, 6]
+list value -> None [1, 7, 8, 4, 5, 6]
+list value wrong length -> ShapeError can't broadcast Series 'wealth' of length 3 to length 2
+series wrong length -> ShapeError can't broadcast Series 'wealth' of length 2 to length 6
+s.wealht -> ColumnNotFoundError "wealht" not found
+len/active -> 0 [1, 2, 3, 4, 5, 6]
+no active, -=1 (expect unchanged) -> None [1, 2, 3, 4, 5, 6]

@@ -1,0 +1,80 @@
+README.md:111 [from mesa_frames import AgentSet, Model] A env1: 
+README.md:111 [from mesa_frames import AgentSet, Model] A env2f: 
+README.md:111 [from mesa_frames import AgentSet, Model] B env1: wealth 100.0 n 100
+README.md:111 [from mesa_frames import AgentSet, Model] B env2f: wealth 100.0 n 100
+docs/general/user-guide/0_getting-started.md:37 [class MoneyAgents(AgentSet):] A env1: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/0_getting-started.md:37 [class MoneyAgents(AgentSet):] A env2f: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/0_getting-started.md:37 [class MoneyAgents(AgentSet):] B env1: ran
+docs/general/user-guide/0_getting-started.md:37 [class MoneyAgents(AgentSet):] B env2f: ran
+docs/general/user-guide/0_getting-started.md:61 [class MoneyAgent(mesa.Agent):] A env1: FAIL NameError: name 'mesa' is not defined
+docs/general/user-guide/0_getting-started.md:61 [class MoneyAgent(mesa.Agent):] A env2f: FAIL NameError: name 'mesa' is not defined
+docs/general/user-guide/0_getting-started.md:61 [class MoneyAgent(mesa.Agent):] B env1: ran
+docs/general/user-guide/0_getting-started.md:61 [class MoneyAgent(mesa.Agent):] B env2f: ran
+docs/general/user-guide/0_getting-started.md:86 [class MoneyAgents(AgentSet):] A env1: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/0_getting-started.md:86 [class MoneyAgents(AgentSet):] A env2f: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/0_getting-started.md:86 [class MoneyAgents(AgentSet):] B env1: FAIL Hint: Try evaluating the expression first using `select`, or if you meant to create an Object column containing expressions, pass a list of Expr objects instead.
+docs/general/user-guide/0_getting-started.md:86 [class MoneyAgents(AgentSet):] B env2f: FAIL Hint: Try evaluating the expression first using `select`, or if you meant to create an Object column containing expressions, pass a list of Expr objects instead.
+docs/general/user-guide/0_getting-started.md:103 [class MoneyAgent(Agent):] A env1: FAIL NameError: name 'Agent' is not defined
+docs/general/user-guide/0_getting-started.md:103 [class MoneyAgent(Agent):] A env2f: FAIL NameError: name 'Agent' is not defined
+docs/general/user-guide/0_getting-started.md:103 [class MoneyAgent(Agent):] B env1: FAIL NameError: name 'Agent' is not defined
+docs/general/user-guide/0_getting-started.md:103 [class MoneyAgent(Agent):] B env2f: FAIL NameError: name 'Agent' is not defined
+docs/general/user-guide/0_getting-started.md:123 [class MoneyModel(Model):] A env1: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/0_getting-started.md:123 [class MoneyModel(Model):] A env2f: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/0_getting-started.md:123 [class MoneyModel(Model):] B env1: ran
+docs/general/user-guide/0_getting-started.md:123 [class MoneyModel(Model):] B env2f: ran
+docs/general/user-guide/0_getting-started.md:136 [class MoneyModel(Model):] A env1: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/0_getting-started.md:136 [class MoneyModel(Model):] A env2f: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/0_getting-started.md:136 [class MoneyModel(Model):] B env1: ran
+docs/general/user-guide/0_getting-started.md:136 [class MoneyModel(Model):] B env2f: ran
+docs/general/user-guide/0_getting-started.md:171 [class Nodes(AgentSet):] A env1: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/0_getting-started.md:171 [class Nodes(AgentSet):] A env2f: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/0_getting-started.md:171 [class Nodes(AgentSet):] B env1: FAIL polars.exceptions.ColumnNotFoundError: "dst" not found
+docs/general/user-guide/0_getting-started.md:171 [class Nodes(AgentSet):] B env2f: FAIL 	[cs.all() - cs.by_name('k_active', 'dst', require_all=true)]
+docs/general/user-guide/0_getting-started.md:205 [class Node(mesa.Agent):] A env1: FAIL NameError: name 'mesa' is not defined
+docs/general/user-guide/0_getting-started.md:205 [class Node(mesa.Agent):] A env2f: FAIL NameError: name 'mesa' is not defined
+docs/general/user-guide/0_getting-started.md:205 [class Node(mesa.Agent):] B env1: FAIL NameError: name 'model' is not defined. Did you mean: 'Model'?
+docs/general/user-guide/0_getting-started.md:205 [class Node(mesa.Agent):] B env2f: FAIL NameError: name 'model' is not defined. Did you mean: 'Model'?
+docs/general/user-guide/1_classes.md:13 [class MoneyAgents(AgentSet):] A env1: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/1_classes.md:13 [class MoneyAgents(AgentSet):] A env2f: FAIL NameError: name 'AgentSet' is not defined
+docs/general/user-guide/1_classes.md:13 [class MoneyAgents(AgentSet):] B env1: FAIL Hint: Try evaluating the expression first using `select`, or if you meant to create an Object column containing expressions, pass a list of Expr objects instead.
+docs/general/user-guide/1_classes.md:13 [class MoneyAgents(AgentSet):] B env2f: FAIL Hint: Try evaluating the expression first using `select`, or if you meant to create an Object column containing expressions, pass a list of Expr objects instead.
+docs/general/user-guide/1_classes.md:36 [class EcosystemModel(Model):] A env1: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/1_classes.md:36 [class EcosystemModel(Model):] A env2f: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/1_classes.md:36 [class EcosystemModel(Model):] B env1: ok
+docs/general/user-guide/1_classes.md:36 [class EcosystemModel(Model):] B env2f: ok
+docs/general/user-guide/1_classes.md:58 [class GridWorld(Model):] A env1: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/1_classes.md:58 [class GridWorld(Model):] A env2f: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/1_classes.md:58 [class GridWorld(Model):] B env1: FAIL TypeError: Can't instantiate abstract class AgentSet without an implementation for abstract method 'step'
+docs/general/user-guide/1_classes.md:58 [class GridWorld(Model):] B env2f: FAIL TypeError: Can't instantiate abstract class AgentSet without an implementation for abstract method 'step'
+docs/general/user-guide/1_classes.md:76 [class ExampleModel(Model):] A env1: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/1_classes.md:76 [class ExampleModel(Model):] A env2f: FAIL NameError: name 'Model' is not defined
+docs/general/user-guide/1_classes.md:76 [class ExampleModel(Model):] B env1: FAIL FileNotFoundError: [WinError 3] The system cannot find the path specified: 'data'
+docs/general/user-guide/1_classes.md:76 [class ExampleModel(Model):] B env2f: FAIL FileNotFoundError: [WinError 3] The system cannot find the path specified: 'data'
+docs/api/reference/agents/index.rst:18 [from mesa_frames import Model, AgentSet] A env1: 
+docs/api/reference/agents/index.rst:18 [from mesa_frames import Model, AgentSet] A env2f: 
+docs/api/reference/agents/index.rst:18 [from mesa_frames import Model, AgentSet] B env1: ran
+docs/api/reference/agents/index.rst:18 [from mesa_frames import Model, AgentSet] B env2f: ran
+docs/api/reference/datacollector.rst:17 [from mesa_frames import DataCollector, M] A env1: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+docs/api/reference/datacollector.rst:17 [from mesa_frames import DataCollector, M] A env2f: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+docs/api/reference/datacollector.rst:17 [from mesa_frames import DataCollector, M] B env1: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+docs/api/reference/datacollector.rst:17 [from mesa_frames import DataCollector, M] B env2f: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+docs/api/reference/model.rst:18 [from mesa_frames import Model, AgentSet,] A env1: FAIL polars.exceptions.ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+docs/api/reference/model.rst:18 [from mesa_frames import Model, AgentSet,] A env2f: FAIL TypeError: DataCollector.__init__() missing 1 required positional argument: 'model'
+docs/api/reference/model.rst:18 [from mesa_frames import Model, AgentSet,] B env1: FAIL polars.exceptions.ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+docs/api/reference/model.rst:18 [from mesa_frames import Model, AgentSet,] B env2f: FAIL TypeError: DataCollector.__init__() missing 1 required positional argument: 'model'
+docs/api/reference/space/index.rst:20 [from mesa_frames import Model, Grid, Age] A env1: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+docs/api/reference/space/index.rst:20 [from mesa_frames import Model, Grid, Age] A env2f: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+docs/api/reference/space/index.rst:20 [from mesa_frames import Model, Grid, Age] B env1: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+docs/api/reference/space/index.rst:20 [from mesa_frames import Model, Grid, Age] B env2f: FAIL TypeError: Can't instantiate abstract class P without an implementation for abstract method 'step'
+examples/README.md:82 [from examples.boltzmann_wealth import ba] A env1: 
+examples/README.md:82 [from examples.boltzmann_wealth import ba] A env2f: FAIL ModuleNotFoundError: No module named 'typer'. Did you mean: 'types'?
+examples/README.md:82 [from examples.boltzmann_wealth import ba] B env1: ran
+examples/README.md:82 [from examples.boltzmann_wealth import ba] B env2f: FAIL ModuleNotFoundError: No module named 'typer'. Did you mean: 'types'?
+examples/boltzmann_wealth/README.md:92 [from examples.boltzmann_wealth import ba] A env1: 
+examples/boltzmann_wealth/README.md:92 [from examples.boltzmann_wealth import ba] A env2f: FAIL ModuleNotFoundError: No module named 'typer'. Did you mean: 'types'?
+examples/boltzmann_wealth/README.md:92 [from examples.boltzmann_wealth import ba] B env1: ran
+examples/boltzmann_wealth/README.md:92 [from examples.boltzmann_wealth import ba] B env2f: FAIL ModuleNotFoundError: No module named 'typer'. Did you mean: 'types'?
+examples/sugarscape_ig/README.md:101 [from examples.sugarscape_ig.backend_fram] A env1: 
+examples/sugarscape_ig/README.md:101 [from examples.sugarscape_ig.backend_fram] A env2f: FAIL ModuleNotFoundError: No module named 'typer'. Did you mean: 'types'?
+examples/sugarscape_ig/README.md:101 [from examples.sugarscape_ig.backend_fram] B env1: ran
+examples/sugarscape_ig/README.md:101 [from examples.sugarscape_ig.backend_fram] B env2f: FAIL ModuleNotFoundError: No module named 'typer'. Did you mean: 'types'?

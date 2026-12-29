@@ -1,0 +1,156 @@
+== 2_introductory_tutorial 1
+exit 0
+shape: (9, 2)
+┌────────────┬──────────┐
+│ statistic  ┆ wealth   │
+│ ---        ┆ ---      │
+│ str        ┆ f64      │
+╞════════════╪══════════╡
+│ count      ┆ 1000.0   │
+│ null_count ┆ 0.0      │
+│ mean       ┆ 1.0      │
+│ std        ┆ 1.192234 │
+│ min        ┆ 0.0      │
+│ 25%        ┆ 0.0      │
+│ 50%        ┆ 1.0      │
+│ 75%        ┆ 1.0      │
+│ max        ┆ 8.0      │
+└────────────┴──────────┘
+Execution times:
+---------------
+mesa:
+  Number of agents: 100, Time: 0.06 seconds
+  Number of agents: 1001, Time: 4.11 seconds
+  Number of agents: 2000, Time: 17.42 seconds
+---------------
+---------------
+mesa-frames (pl concise):
+  Number of agents: 100, Time: 0.54 seconds
+  Number of agents: 1001, Time: 0.80 seconds
+  Number of agents: 2000, Time: 1.10 seconds
+---------------
+---------------
+mesa-frames (pl native):
+  Number of agents: 100, Time: 0.44 seconds
+  Number of agents: 1001, Time: 0.38 seconds
+  Number of agents: 2000, Time: 0.50 seconds
+---------------
+files:
+== 2_introductory_tutorial 2f
+exit 0
+shape: (9, 2)
+┌────────────┬─────────┐
+│ statistic  ┆ wealth  │
+│ ---        ┆ ---     │
+│ str        ┆ f64     │
+╞════════════╪═════════╡
+│ count      ┆ 1000.0  │
+│ null_count ┆ 0.0     │
+│ mean       ┆ 1.0     │
+│ std        ┆ 1.17191 │
+│ min        ┆ 0.0     │
+│ 25%        ┆ 0.0     │
+│ 50%        ┆ 1.0     │
+│ 75%        ┆ 1.0     │
+│ max        ┆ 7.0     │
+└────────────┴─────────┘
+Execution times:
+---------------
+mesa:
+  Number of agents: 100, Time: 0.02 seconds
+  Number of agents: 1001, Time: 0.53 seconds
+  Number of agents: 2000, Time: 2.06 seconds
+---------------
+---------------
+mesa-frames (pl concise):
+  Number of agents: 100, Time: 0.61 seconds
+  Number of agents: 1001, Time: 0.93 seconds
+  Number of agents: 2000, Time: 0.93 seconds
+---------------
+---------------
+mesa-frames (pl native):
+  Number of agents: 100, Time: 0.29 seconds
+  Number of agents: 1001, Time: 0.30 seconds
+  Number of agents: 2000, Time: 0.34 seconds
+---------------
+files:
+== 4_datacollector 1
+exit 0
+
+CREATE SCHEMA IF NOT EXISTS public;
+CREATE TABLE IF NOT EXISTS public.model_data (
+  step INTEGER,
+  seed VARCHAR,
+  total_wealth BIGINT,
+  n_agents INTEGER
+);
+
+
+CREATE TABLE IF NOT EXISTS public.agent_data (
+  step INTEGER,
+  seed VARCHAR,
+  unique_id BIGINT,
+  wealth BIGINT
+);
+
+files:
+data_csv:
+agent_step10_batch0.csv
+agent_step2_batch0.csv
+agent_step4_batch0.csv
+agent_step6_batch0.csv
+agent_step8_batch0.csv
+model_step10_batch0.csv
+model_step2_batch0.csv
+model_step4_batch0.csv
+model_step6_batch0.csv
+model_step8_batch0.csv
+
+data_parquet:
+agent_step10_batch0.parquet
+agent_step2_batch0.parquet
+agent_step4_batch0.parquet
+agent_step6_batch0.parquet
+agent_step8_batch0.parquet
+model_step10_batch0.parquet
+model_step2_batch0.parquet
+== 4_datacollector 2f
+exit 0
+
+CREATE SCHEMA IF NOT EXISTS public;
+CREATE TABLE IF NOT EXISTS public.model_data (
+  step INTEGER,
+  seed VARCHAR,
+  total_wealth BIGINT,
+  n_agents INTEGER
+);
+
+
+CREATE TABLE IF NOT EXISTS public.agent_data (
+  step INTEGER,
+  seed VARCHAR,
+  unique_id BIGINT,
+  wealth BIGINT
+);
+
+files:
+data_csv:
+agent_step10_batch0.csv
+agent_step2_batch0.csv
+agent_step4_batch0.csv
+agent_step6_batch0.csv
+agent_step8_batch0.csv
+model_step10_batch0.csv
+model_step2_batch0.csv
+model_step4_batch0.csv
+model_step6_batch0.csv
+model_step8_batch0.csv
+
+data_parquet:
+agent_step10_batch0.parquet
+agent_step2_batch0.parquet
+agent_step4_batch0.parquet
+agent_step6_batch0.parquet
+agent_step8_batch0.parquet
+model_step10_batch0.parquet
+model_step2_batch0.parquet

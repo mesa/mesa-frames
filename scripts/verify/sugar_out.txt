@@ -1,0 +1,12 @@
+agents 400 20 seeds, 60 steps
+  alive   shipped    251.850 freed    256.950 diff    -5.100 (-2.0%) t=-4.9, shipped lower in 17/20
+  total   shipped  15991.850 freed  16577.350 diff  -585.500 (-3.5%) t=-12.7, shipped lower in 20/20
+  mean    shipped     63.509 freed     64.523 diff    -1.014 (-1.6%) t=-2.8, shipped lower in 17/20
+  gini    shipped      0.315 freed      0.312 diff     0.004 (1.1%) t=1.1, shipped lower in 8/20
+  ghosts  shipped    148.150 freed      0.000 diff   148.150 (14815000000000.0%) t=65.5, shipped lower in 0/20
+agents 800 20 seeds, 60 steps
+  alive   shipped    281.050 freed    368.850 diff   -87.800 (-23.8%) t=-55.0, shipped lower in 20/20
+  total   shipped  13839.150 freed  19243.300 diff -5404.150 (-28.1%) t=-59.5, shipped lower in 20/20
+  mean    shipped     49.270 freed     52.178 diff    -2.908 (-5.6%) t=-6.6, shipped lower in 19/20
+  gini    shipped      0.294 freed      0.311 diff    -0.017 (-5.4%) t=-4.8, shipped lower in 18/20
+  ghosts  shipped    518.950 freed      0.000 diff   518.950 (51895000000000.0%) t=171.6, shipped lower in 0/20

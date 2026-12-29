@@ -1,0 +1,6 @@
+python 3.15.3 mesa 4.0.0a4.dev
+      100 mesa objects      0.106 ms/step
+     1000 mesa objects      0.877 ms/step
+    10000 mesa objects     11.911 ms/step
+   100000 mesa objects    150.022 ms/step
+  1000000 mesa objects   1698.342 ms/step

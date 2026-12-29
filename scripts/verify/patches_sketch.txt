@@ -1,0 +1,25 @@
+do(bump active, ids mask in other order)           ([11, 2, 3, 4], 'want', [1, 2, 3, 14])
+do(bump active, bool mask)                         ([1, 2, 3, 14], 'want', [1, 2, 3, 14])
+do(pick, w>2)                                      [1, 2, 3, 14]
+do(shuf, w>2)                                      [1, 2, 13, 14]
+do(setshuf, w>2)                                   [1, 2, 3, 4]
+do(srt, w>2)                                       [1, 2, 13, 14]
+do(birthplace)                                     ([1, 2, 3, 4, 7, 7, 7, 7], 'grid', 8, 'cap ok', True)
+do(birthplace, w>2)                                ValueError Some agents are not in the model
+do(die)                                            ([1, 2, 3], 'grid', 3, 'cap ok', True)
+do(die, w>2)                                       ([1, 2, 3], 'grid', 3, 'cap ok', True)
+do(diespace)                                       ([1, 2, 3], 'grid', 3, 'cap ok', True)
+do(diespace, w>2)                                  ([1, 2, 3], 'grid', 3, 'cap ok', True)
+do(diespace2)                                      ValueError Some agents are not in the model
+do(diespace2, w>2)                                 ([1, 2, 3], 'grid', 3, 'cap ok', True)
+sets.do(remove, then space.remove_agents)          ValueError Some agents are not in the model
+do(die,mask,inplace=False)                         ('copy', 3, 'live', 4, 'grid', 3)
+sets.do(die,inplace=False)                         ('live', 4, 'grid', 3)
+a.copy(deep).remove()                              ('live', 4, 'grid', 2)
+select(pl.lit(True))                               4
+select(aggregate expr)                             4
+empty set: select(expr), then add                  ColumnNotFoundError unable to find column "w"; valid columns: []
+select(expr>2), then w reversed (lazy: 4,3)        [2, 1]
+df setter reversed (want 4,3)                      [2, 1]
+a['s']='S'                                         ['S', 'S', 'S', 'S']
+1M agents                                          move 616ms ids 8us set 24ms remove1000 147ms

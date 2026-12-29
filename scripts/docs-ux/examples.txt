@@ -1,0 +1,78 @@
+== env1 boltzmann_wealth/backend_frames.py --agents 200 --steps 20 --seed 1 --no-plot --results-dir ex/bf
+Simulation complete in 0.03 seconds
+Metrics in the final 5 steps: shape: (5, 2)
+┌──────┬─────────┐
+│ step ┆ gini    │
+│ ---  ┆ ---     │
+│ i64  ┆ f64     │
+╞══════╪═════════╡
+│ 16   ┆ 0.51375 │
+│ 17   ┆ 0.54555 │
+│ 18   ┆ 0.54355 │
+│ 19   ┆ 0.5446  │
+│ 20   ┆ 0.55875 │
+└──────┴─────────┘
+Saved CSV results under ex\bf
+== env1 boltzmann_wealth/backend_mesa.py --agents 200 --steps 20 --seed 1 --no-plot --results-dir ex/bm
+Running Boltzmann wealth model (mesa) with 200 agents for 20 steps
+Simulation completed in 0.003 seconds
+Metrics in the final 5 steps:
+ step    gini
+   16 0.62595
+   17 0.61305
+   18 0.64550
+   19 0.61960
+   20 0.60225
+Saved CSV results under ex\bm
+== env1 sugarscape_ig/backend_frames/model.py --agents 100 --width 20 --height 20 --steps 20 --seed 1 --no-plot --results-dir ex/sf
+Metrics in the final 5 steps: shape: (5, 7)
+┌──────┬────────────┬─────────────┬──────────────┬──────────┬───────────────────┬──────────────────┐
+│ step ┆ mean_sugar ┆ total_sugar ┆ agents_alive ┆ gini     ┆ corr_sugar_metabo ┆ corr_sugar_visio │
+│ ---  ┆ ---        ┆ ---         ┆ ---          ┆ ---      ┆ lism              ┆ n                │
+│ i64  ┆ f64        ┆ f64         ┆ f64          ┆ f64      ┆ ---               ┆ ---              │
+│      ┆            ┆             ┆              ┆          ┆ f64               ┆ f64              │
+╞══════╪════════════╪═════════════╪══════════════╪══════════╪═══════════════════╪══════════════════╡
+│ 16   ┆ 22.211765  ┆ 1888.0      ┆ 85.0         ┆ 0.334683 ┆ -0.757155         ┆ 0.092309         │
+│ 17   ┆ 23.361446  ┆ 1939.0      ┆ 83.0         ┆ 0.321405 ┆ -0.750289         ┆ 0.074064         │
+│ 18   ┆ 23.759036  ┆ 1972.0      ┆ 83.0         ┆ 0.333525 ┆ -0.756539         ┆ 0.078098         │
+│ 19   ┆ 24.301205  ┆ 2017.0      ┆ 83.0         ┆ 0.339906 ┆ -0.768085         ┆ 0.073368         │
+│ 20   ┆ 24.963415  ┆ 2047.0      ┆ 82.0         ┆ 0.339301 ┆ -0.767525         ┆ 0.118862         │
+└──────┴────────────┴─────────────┴──────────────┴──────────┴───────────────────┴──────────────────┘
+Saved CSV results under ex\sf
+== env1 sugarscape_ig/backend_mesa/model.py --agents 100 --width 20 --height 20 --steps 20 --seed 1 --no-plot --results-dir ex/sm
+Running Sugarscape IG (mesa, sequential) with 100 agents on 20x20 for 20 steps
+Simulation completed in 0.023 seconds
+Metrics in the final 5 steps:
+ step  mean_sugar  total_sugar  agents_alive     gini  corr_sugar_metabolism  corr_sugar_vision
+   16   22.145161       1373.0          62.0 0.344301              -0.869526          -0.071953
+   17   22.806452       1414.0          62.0 0.353675              -0.874617          -0.069103
+   18   24.016667       1441.0          60.0 0.344564              -0.876486          -0.039187
+   19   25.067797       1479.0          59.0 0.344873              -0.879893           0.008736
+   20   25.661017       1514.0          59.0 0.353290              -0.886712           0.006422
+Saved CSV results under ex\sm
+== env1 boltzmann_wealth/performance_plot.py
+Traceback (most recent call last):
+  File "<review>\src\docs-ux\examples\boltzmann_wealth\performance_plot.py", line 6, in <module>
+    import perfplot
+ModuleNotFoundError: No module named 'perfplot'
+== env1 sugarscape_ig/performance_comparison.py
+Traceback (most recent call last):
+  File "<review>\src\docs-ux\examples\sugarscape_ig\performance_comparison.py", line 5, in <module>
+    import perfplot
+ModuleNotFoundError: No module named 'perfplot'
+== benchmarks
+Benchmarking boltzmann with agents [100, 200]
+Completed mesa for model=boltzmann agents=100 steps=10 seed=42 repeat=0 in 0.002s
+Completed frames for model=boltzmann agents=100 steps=10 seed=42 repeat=0 in 0.020s
+Completed mesa for model=boltzmann agents=200 steps=10 seed=42 repeat=0 in 0.003s
+Completed frames for model=boltzmann agents=200 steps=10 seed=42 repeat=0 in 0.017s
+Finished benchmarking model boltzmann
+Benchmarking sugarscape with agents [100, 200]
+Completed mesa for model=sugarscape agents=100 steps=10 seed=42 repeat=0 in 0.013s
+Completed frames for model=sugarscape agents=100 steps=10 seed=42 repeat=0 in 0.468s
+Completed mesa for model=sugarscape agents=200 steps=10 seed=42 repeat=0 in 0.026s
+Completed frames for model=sugarscape agents=200 steps=10 seed=42 repeat=0 in 0.507s
+Finished benchmarking model sugarscape
+Saved boltzmann results to <review>\scripts\docs-ux\work\ex\bench\20261228_220736\boltzmann_perf_20261228_220736.csv
+Saved sugarscape results to <review>\scripts\docs-ux\work\ex\bench\20261228_220736\sugarscape_perf_20261228_220736.csv
+Unified benchmark outputs written: CSVs under <review>\scripts\docs-ux\work\ex\bench\20261228_220736

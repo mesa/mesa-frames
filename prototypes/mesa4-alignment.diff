@@ -1,0 +1,52 @@
+diff --git a/mesa_frames/abstract/agentset.py b/mesa_frames/abstract/agentset.py
+index 123ec8c..2e567f4 100644
+--- a/mesa_frames/abstract/agentset.py
++++ b/mesa_frames/abstract/agentset.py
+@@ -467,7 +467,7 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
+         Generator
+             Generator used for stochastic operations.
+         """
+-        return self.model.random
++        return self.model.rng
+ 
+     @property
+     def space(self) -> mesa_frames.abstract.space.Space | None:
+diff --git a/mesa_frames/abstract/agentsetregistry.py b/mesa_frames/abstract/agentsetregistry.py
+index df8823b..7d8a2f7 100644
+--- a/mesa_frames/abstract/agentsetregistry.py
++++ b/mesa_frames/abstract/agentsetregistry.py
+@@ -641,7 +641,7 @@ class AbstractAgentSetRegistry(CopyMixin):
+         -------
+         Generator
+         """
+-        return self.model.random
++        return self.model.rng
+ 
+     @property
+     def space(self) -> mesa_frames.abstract.space.Space | None:
+diff --git a/mesa_frames/abstract/space.py b/mesa_frames/abstract/space.py
+index ca1e816..c2ad53f 100644
+--- a/mesa_frames/abstract/space.py
++++ b/mesa_frames/abstract/space.py
+@@ -605,7 +605,7 @@ class Space(CopyMixin, DataFrameMixin):
+         -------
+         Generator
+         """
+-        return self.model.random
++        return self.model.rng
+ 
+ 
+ class AbstractDiscreteSpace(Space):
+diff --git a/mesa_frames/concrete/model.py b/mesa_frames/concrete/model.py
+index 00b1cf2..fb6d72d 100644
+--- a/mesa_frames/concrete/model.py
++++ b/mesa_frames/concrete/model.py
+@@ -111,7 +111,7 @@ class Model:
+             seed = np.random.SeedSequence().entropy
+         assert seed is not None
+         self._seed = seed
+-        self.random = np.random.default_rng(seed=self._seed)
++        self.rng = self.random = np.random.default_rng(seed=self._seed)
+ 
+     @property
+     def seed(self) -> int | Sequence[int]:

@@ -1,0 +1,465 @@
+diff --git a/mesa_frames/abstract/space.py b/mesa_frames/abstract/space.py
+index ca1e816..e80ddb5 100644
+--- a/mesa_frames/abstract/space.py
++++ b/mesa_frames/abstract/space.py
+@@ -1408,22 +1408,26 @@ class AbstractGrid(AbstractDiscreteSpace):
+             # We need to add in-between cells for hexagonal grids
+             # In-between offsets (for every radius k>=2, we need k-1 in-between cells)
+             in_between_cols = ["in_between_dim_0", "in_between_dim_1"]
+-            radius_srs = self._srs_constructor(
++
++            in_between_radius_srs = self._srs_constructor(
+                 np.repeat(np.arange(1, max_radius + 1), np.arange(0, max_radius)),
+                 name="radius",
+             )
+-            radius_df = self._srs_to_df(radius_srs)
+-            radius_df = self._df_with_columns(
+-                radius_df,
+-                self._df_groupby_cumcount(radius_df, "radius", name="offset"),
++            in_between_radius_df = self._srs_to_df(in_between_radius_srs)
++            in_between_radius_df = self._df_with_columns(
++                in_between_radius_df,
++                self._df_groupby_cumcount(
++                    in_between_radius_df, "radius", name="offset"
++                ),
+                 new_columns="offset",
+             )
+ 
+             in_between_df = self._df_join(
+                 self._in_between_offsets,
+-                radius_df,
++                in_between_radius_df,
+                 how="cross",
+             )
++
+             # We multiply the radius to get the directional cells
+             in_between_df = self._df_with_columns(
+                 in_between_df,
+@@ -1461,7 +1465,6 @@ class AbstractGrid(AbstractDiscreteSpace):
+             neighbors_df = self._df_concat(
+                 [neighbors_df, in_between_df], how="vertical"
+             )
+-            radius_df = self._df_drop_columns(radius_df, "offset")
+ 
+         neighbors_df = self._df_join(
+             neighbors_df, pos_df, how="cross", suffix="_center"
+diff --git a/mesa_frames/concrete/agentset.py b/mesa_frames/concrete/agentset.py
+index 3f30104..75e2bec 100644
+--- a/mesa_frames/concrete/agentset.py
++++ b/mesa_frames/concrete/agentset.py
+@@ -90,9 +90,9 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+ 
+         Parameters
+         ----------
+-        model : "mesa_frames.concrete.model.Model"
++        model : mesa_frames.concrete.model.Model
+             The model that the agent set belongs to.
+-        name : str | None, optional
++        name : str | None
+             Name for this agent set. If None, class name is used.
+             Will be converted to snake_case if in camelCase.
+         """
+@@ -112,7 +112,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+         new_name : str
+             Desired new name.
+ 
+-        inplace : bool, optional
++        inplace : bool
+             Whether to perform the rename in place. If False, a renamed copy is
+             returned, by default True.
+ 
+@@ -160,7 +160,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+         ----------
+         agents : pl.DataFrame | Sequence[Any] | dict[str, Any]
+             The agents to add.
+-        inplace : bool, optional
++        inplace : bool
+             Whether to add the agents in place, by default True.
+ 
+         Returns
+@@ -205,16 +205,11 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+             self._generate_unique_ids(len(new_agents)).alias("unique_id")
+         )
+ 
+-        # If self._mask is pl.Expr, then new mask is the same.
+-        # If self._mask is pl.Series[bool], then new mask has to be updated.
+-        originally_empty = len(obj._df) == 0
+-        if isinstance(obj._mask, pl.Series) and not originally_empty:
+-            original_active_indices = obj._df.filter(obj._mask)["unique_id"]
+-
+         obj._df = pl.concat([obj._df, new_agents], how="diagonal_relaxed")
+ 
+-        if isinstance(obj._mask, pl.Series) and not originally_empty:
+-            obj._update_mask(original_active_indices, new_agents["unique_id"])
++        # Keep the existing selection and mark the appended agents as active.
++        if isinstance(obj._mask, pl.Series):
++            obj._mask = obj._mask.extend_constant(True, len(new_agents))
+ 
+         return obj
+ 
+@@ -347,6 +342,8 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+                 values_series = pl.Series(values)
+             else:
+                 values_series = pl.repeat(values, len(masked_df))
++            if masked_df.width == 0 and isinstance(values_series, pl.Series):
++                return values_series.to_frame(attr_name)
+             return masked_df.with_columns(values_series.alias(attr_name))
+ 
+         if isinstance(attr_names, str) and values is not None:
+@@ -366,12 +363,18 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+                 "attr_names must be a string, a collection of string or a dictionary with columns as keys and values."
+             )
+         unique_id_column = None
++
+         if "unique_id" not in obj._df:
+             unique_id_column = self._generate_unique_ids(len(masked_df)).alias(
+                 "unique_id"
+             )
+-            obj._df = obj._df.with_columns(unique_id_column)
++            obj._df = (
++                unique_id_column.to_frame()
++                if obj._df.width == 0
++                else obj._df.with_columns(unique_id_column)
++            )
+             masked_df = masked_df.with_columns(unique_id_column)
++
+         b_mask = obj._get_bool_mask(mask)
+         non_masked_df = obj._df.filter(b_mask.not_())
+         original_index = obj._df.select("unique_id")
+@@ -669,6 +672,10 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+ 
+     @property
+     def index(self) -> pl.Series:
++        # A freshly created AgentSet has no columns at all (see ``__init__``),
++        # so there is no ``unique_id`` column to read yet.
++        if "unique_id" not in self._df.columns:
++            return pl.Series(name="unique_id", dtype=pl.UInt64)
+         return self._df["unique_id"]
+ 
+     @property
+diff --git a/mesa_frames/concrete/agentsetregistry.py b/mesa_frames/concrete/agentsetregistry.py
+index 9cc3879..b494e0b 100644
+--- a/mesa_frames/concrete/agentsetregistry.py
++++ b/mesa_frames/concrete/agentsetregistry.py
+@@ -105,7 +105,7 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
+                 agentset.name = name
+             existing_names.add(name)
+         new_ids = pl.concat(
+-            [obj._ids] + [pl.Series(agentset["unique_id"]) for agentset in other_list]
++            [obj._ids] + [pl.Series(agentset.index) for agentset in other_list]
+         )
+         if new_ids.is_duplicated().any():
+             raise ValueError("Some of the agent IDs are not unique.")
+@@ -617,7 +617,7 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
+         Ensures `self._ids` stays a `pl.UInt64` Series and empty when no sets.
+         """
+         if self._agentsets:
+-            cols = [pl.Series(s["unique_id"]) for s in self._agentsets]
++            cols = [pl.Series(s.index) for s in self._agentsets]
+             self._ids = (
+                 pl.concat(cols)
+                 if cols
+diff --git a/mesa_frames/types_.py b/mesa_frames/types_.py
+index edd6310..f4c4884 100644
+--- a/mesa_frames/types_.py
++++ b/mesa_frames/types_.py
+@@ -9,9 +9,15 @@ from typing import TYPE_CHECKING, Annotated, Any, Literal, Union
+ 
+ import numpy as np
+ import polars as pl
+-from beartype.vale import IsEqual
+ from numpy import ndarray
+ 
++try:
++    # beartype is optional: it is only needed for runtime type checking
++    # (MESA_FRAMES_RUNTIME_TYPECHECKING), so the package must import without it.
++    from beartype.vale import IsEqual
++except ImportError:
++    IsEqual = None
++
+ # import geopolars as gpl # TODO: Uncomment when geopolars is available
+ 
+ ###----- Optional Types -----###
+@@ -50,7 +56,7 @@ PolarsDataFrameInput = Union[
+     Sequence[Any],
+     np.ndarray,
+     ArrowTable,
+-    pd.DataFrame,
++    PandasDataFrame,
+ ]
+ PolarsMask = pl.Expr | pl.Series | pl.DataFrame | AgnosticMask
+ AgentPolarsMask = AgnosticAgentMask | pl.Expr | pl.Series | pl.DataFrame | Sequence[int]
+@@ -84,7 +90,10 @@ Mask = PolarsMask
+ AgentMask = AgentPolarsMask
+ IdsLike = AgnosticIds | PolarsIdsLike
+ ArrayLike = ndarray | Series | Sequence
+-Infinity = Annotated[float, IsEqual[math.inf]]  # Only accepts math.inf
++if IsEqual is not None:
++    Infinity = Annotated[float, IsEqual[math.inf]]  # Only accepts math.inf
++else:
++    Infinity = float
+ 
+ from typing_extensions import TypeAliasType
+ 
+diff --git a/tests/test_agentset.py b/tests/test_agentset.py
+index e25b816..68109b5 100644
+--- a/tests/test_agentset.py
++++ b/tests/test_agentset.py
+@@ -92,10 +92,19 @@ class Test_AgentSet:
+         assert agents.model == model
+         assert isinstance(agents.df, pl.DataFrame)
+         assert agents.df["age"].to_list() == [0, 1, 2, 3]
+-        assert isinstance(agents._mask, pl.Series)
++        assert agents.active_agents.equals(agents.df)
+         assert isinstance(agents.random, Generator)
+         assert agents.starting_wealth.to_list() == [1, 2, 3, 4]
+ 
++    def test_add_preserves_selection(self):
++        agents = ExampleAgentSet(Model())
++        agents.add({"age": [10, 20]})
++        agents.select(agents["age"] > 10)
++        result = agents.add({"age": [30, 40]}, inplace=False)
++
++        assert result.active_agents["age"].to_list() == [20, 30, 40]
++        assert agents.active_agents["age"].to_list() == [20]
++
+     def test_add(
+         self,
+         fix1_AgentSet: ExampleAgentSet,
+@@ -256,6 +265,7 @@ class Test_AgentSet:
+ 
+         # Test with default arguments. Should select all agents
+         selected = agents.select(inplace=False)
++        assert selected is not agents
+         assert (
+             selected.active_agents["wealth"].to_list() == agents.df["wealth"].to_list()
+         )
+@@ -356,6 +366,28 @@ class Test_AgentSet:
+         result = agents.set("wealth", [100, 200, 300, 400], inplace=False)
+         assert result.df["wealth"].to_list() == [100, 200, 300, 400]
+ 
++    def test_set_empty_agentset(self):
++        # Assigning a Series/sequence initializes rows and unique_id on an empty AgentSet
++        agents = ExampleAgentSet(Model())
++        agents["wealth"] = agents.starting_wealth
++        assert agents.df.shape == (4, 2)
++
++        # Multi-column assignment on an empty AgentSet
++        multi = ExampleAgentSet(Model())
++        multi[["wealth", "age"]] = ([1, 2], [10, 20])
++        assert multi.df.shape == (2, 3)
++
++        # Scalar assignment on an empty AgentSet creates schema with 0 rows
++        scalar = ExampleAgentSet(Model())
++        scalar["wealth"] = 10
++        assert scalar.df.shape == (0, 2)
++
++        # An emptied AgentSet with existing columns must still reject mismatched lengths
++        agents.remove(agents.df["unique_id"])
++        assert len(agents.df) == 0
++        with pytest.raises(pl.exceptions.ShapeError):
++            agents["wealth"] = [1, 2, 3, 4]
++
+     def test_shuffle(self, fix1_AgentSet: ExampleAgentSet):
+         agents = fix1_AgentSet
+         for _ in range(10):
+@@ -522,11 +554,6 @@ class Test_AgentSet:
+         assert agents2.df.is_empty()
+         assert agents.df["wealth"].to_list() == [1, 2, 3, 4]
+ 
+-    def test_get_obj(self, fix1_AgentSet: ExampleAgentSet):
+-        agents = fix1_AgentSet
+-        assert agents._get_obj(inplace=True) is agents
+-        assert agents._get_obj(inplace=False) is not agents
+-
+     def test_agents(
+         self,
+         fix1_AgentSet: ExampleAgentSet,
+@@ -544,7 +571,8 @@ class Test_AgentSet:
+         agents = fix1_AgentSet
+ 
+         # Test with select
+-        agents.select(agents.df["wealth"] > 2, inplace=True)
++        selected = agents.select(agents.df["wealth"] > 2, inplace=True)
++        assert selected is agents
+         assert all(agents.active_agents["unique_id"] == agents["unique_id"][2, 3])
+ 
+         # Test with active_agents.setter
+@@ -557,6 +585,15 @@ class Test_AgentSet:
+         agents.select(agents.df["wealth"] > 2, inplace=True)
+         assert all(agents.inactive_agents["unique_id"] == agents["unique_id"][0, 1])
+ 
++    def test_index_empty(self):
++        # A new AgentSet has no agents and therefore no unique_id column yet.
++        agents = ExampleAgentSet(Model())
++        index = agents.index
++        assert isinstance(index, pl.Series)
++        assert index.len() == 0
++        assert index.dtype == pl.UInt64
++        assert index.name == "unique_id"
++
+     def test_pos(self, fix1_AgentSet_with_pos: ExampleAgentSet):
+         pos = fix1_AgentSet_with_pos.pos
+         assert isinstance(pos, pl.DataFrame)
+diff --git a/tests/test_agentsetregistry.py b/tests/test_agentsetregistry.py
+index b2bb8d9..202d8ca 100644
+--- a/tests/test_agentsetregistry.py
++++ b/tests/test_agentsetregistry.py
+@@ -96,6 +96,29 @@ class TestAgentSetRegistry:
+         with pytest.raises(ValueError, match="agent IDs are not unique"):
+             reg.add(a3)
+ 
++    def test_add_empty_agentset(self, fix_model: Model) -> None:
++        # An AgentSet without agents has no unique_id column yet; it must still
++        # be possible to register it (for example in ``Model.__init__``).
++        class EmptyAgentSet(AgentSet):
++            def step(self) -> None:
++                pass
++
++        reg = AgentSetRegistry(fix_model)
++        empty = EmptyAgentSet(fix_model)
++        reg.add(empty)
++        assert len(reg) == 1
++        assert empty in reg
++        assert reg.ids.len() == 0
++        # Registering a populated set next to the empty one keeps only its ids
++        populated = EmptyAgentSet(fix_model, name="populated")
++        populated.add({"wealth": [1, 2, 3]})
++        reg.add(populated)
++        assert reg.ids.len() == len(populated) == 3
++        # Removing the populated set rebuilds the ids with the empty set left
++        reg.remove(populated)
++        assert len(reg) == 1
++        assert reg.ids.len() == 0
++
+     # Public: contains
+     def test_contains(self, fix_registry_with_two: AgentSetRegistry) -> None:
+         reg = fix_registry_with_two
+diff --git a/tests/test_datacollector.py b/tests/test_datacollector.py
+index b2ac327..4edc434 100644
+--- a/tests/test_datacollector.py
++++ b/tests/test_datacollector.py
+@@ -160,7 +160,7 @@ class TestDataCollector:
+             model=model,
+             model_reporters={
+                 "total_agents": lambda model: sum(
+-                    len(agentset) for agentset in model.sets._agentsets
++                    len(agentset) for agentset in model.sets
+                 )
+             },
+             agent_reporters={
+@@ -219,7 +219,7 @@ class TestDataCollector:
+             model=model,
+             model_reporters={
+                 "total_agents": lambda model: sum(
+-                    len(agentset) for agentset in model.sets._agentsets
++                    len(agentset) for agentset in model.sets
+                 )
+             },
+             agent_reporters={
+@@ -275,7 +275,7 @@ class TestDataCollector:
+             trigger=custom_trigger,
+             model_reporters={
+                 "total_agents": lambda model: sum(
+-                    len(agentset) for agentset in model.sets._agentsets
++                    len(agentset) for agentset in model.sets
+                 )
+             },
+             agent_reporters={
+@@ -357,7 +357,7 @@ class TestDataCollector:
+                 trigger=custom_trigger,
+                 model_reporters={
+                     "total_agents": lambda model: sum(
+-                        len(agentset) for agentset in model.sets._agentsets
++                        len(agentset) for agentset in model.sets
+                     )
+                 },
+                 agent_reporters={
+@@ -433,7 +433,7 @@ class TestDataCollector:
+                 trigger=custom_trigger,
+                 model_reporters={
+                     "total_agents": lambda model: sum(
+-                        len(agentset) for agentset in model.sets._agentsets
++                        len(agentset) for agentset in model.sets
+                     )
+                 },
+                 agent_reporters={
+@@ -509,7 +509,7 @@ class TestDataCollector:
+             trigger=custom_trigger,
+             model_reporters={
+                 "total_agents": lambda model: sum(
+-                    len(agentset) for agentset in model.sets._agentsets
++                    len(agentset) for agentset in model.sets
+                 )
+             },
+             agent_reporters={
+@@ -558,7 +558,7 @@ class TestDataCollector:
+             trigger=custom_trigger,
+             model_reporters={
+                 "total_agents": lambda model: sum(
+-                    len(agentset) for agentset in model.sets._agentsets
++                    len(agentset) for agentset in model.sets
+                 )
+             },
+             agent_reporters={
+@@ -703,7 +703,7 @@ class TestDataCollector:
+                 trigger=custom_trigger,
+                 model_reporters={
+                     "total_agents": lambda model: sum(
+-                        len(agentset) for agentset in model.sets._agentsets
++                        len(agentset) for agentset in model.sets
+                     )
+                 },
+                 agent_reporters={
+diff --git a/tests/test_grid.py b/tests/test_grid.py
+index 904efdb..d3ba884 100644
+--- a/tests/test_grid.py
++++ b/tests/test_grid.py
+@@ -609,6 +609,18 @@ class TestGrid:
+             == expected_neighbors
+         )
+ 
++        # Ensure per-position radii on a hex grid are not overwritten by in-between offsets
++        var_radii = grid_hexagonal.get_neighborhood(radius=[1, 4], pos=[[5, 4], [5, 5]])
++        first_center = var_radii.filter(
++            (pl.col("dim_0_center") == 5) & (pl.col("dim_1_center") == 4)
++        )
++        second_center = var_radii.filter(
++            (pl.col("dim_0_center") == 5) & (pl.col("dim_1_center") == 5)
++        )
++        assert len(first_center) == 6
++        assert first_center["radius"].max() == 1
++        assert second_center["radius"].max() == 4
++
+     def test_get_neighbors(
+         self,
+         fix2_AgentSet: ExampleAgentSet,
+diff --git a/tests/test_optional_dependencies.py b/tests/test_optional_dependencies.py
+new file mode 100644
+index 0000000..4451cca
+--- /dev/null
++++ b/tests/test_optional_dependencies.py
+@@ -0,0 +1,23 @@
++"""mesa_frames must import when optional dependencies are missing."""
++
++import os
++import subprocess
++import sys
++
++
++def test_import_without_optional_dependencies():
++    # beartype and pandas are not runtime dependencies. Setting a module to
++    # None in sys.modules makes importing it raise ImportError.
++    code = (
++        "import sys\n"
++        "for name in ('beartype', 'beartype.vale', 'beartype.claw', 'pandas'):\n"
++        "    sys.modules[name] = None\n"
++        "import mesa_frames\n"
++        "from mesa_frames.types_ import Infinity\n"
++        "assert Infinity is float\n"
++    )
++    env = {**os.environ, "MESA_FRAMES_RUNTIME_TYPECHECKING": "0"}
++    result = subprocess.run(
++        [sys.executable, "-c", code], env=env, capture_output=True, text=True
++    )
++    assert result.returncode == 0, result.stderr

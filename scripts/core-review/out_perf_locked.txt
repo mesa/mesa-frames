@@ -1,0 +1,73 @@
+ENV py 3.13.7 polars 1.36.1 numpy 2.3.5 typecheck None core-review-perf
+p01_active_after_add                 [1, 2]
+p02_shuffle_keeps_selection          before [1, 2, 3] after [2, 3, 5]
+p03_sort_keeps_selection             selected w>=3; after sort active = [2, 1]
+p04_set_resets_selection             2 2 [1, 2, 23, 24] expected [1,2,23,24]
+p05_set_resets_expr_mask             2 expected 2
+p06_expr_mask_is_lazy                expr [2, 3] series [1, 2, 3]
+p07_df_setter_mask                   !! ShapeError: filter's length: 4 differs from that of the series: 3
+p08_df_setter_reorder_mask           expected [4,3] [2, 1]
+p10_null_mask_wipes                  [(100, 5), (2, None), (3, 1)]
+p11_null_expr_mask_wipes             !! AttributeError: set
+p12_dup_ids_set                      3 [9, 2, 3] unique ids 3
+p13_dup_ids_do                       expected [2,3,3] [2, 3, 4] 3
+p14_dup_ids_get                      [1, 1]
+p20_string_scalar                    ['S', 'S', 'S']
+p21_string_scalar_masked1            ['infected', 'x', 'x']
+p22_expr_value                       [2, 4, 6]
+p23_df_value_multi                   !! TypeError: cannot create expression literal for value of type DataFrame.
+p24_df_value_multi_2rows             [(1, 10), (2, 20)]
+p25_active_column                    !! TypeError: active mask is not available as a boolean Series
+p26_int32_overflow                   Int32 [-294967296, -294967296]
+p27_set_none                         [None, None]
+p28_dtype_mix_string                 String ['dead', '2', '3']
+p29_add_dtype_string                 String ['1', '2', 'oops']
+p30_add_missing_and_extra_cols       {'w': [1, 2], 'x': [1, None], 'wealthh': [None, 3]}
+p31_set_unique_id                    [0, 0] 2
+p32_series_len1                      !! ValueError: sequence length mismatch
+p33_set_two_attrs_two_vals           [(1, 2), (1, 2)]
+p34_np_scalar                        [1.5, 1.5]
+p40_setattr_shadows                  a.w [2, 3, 4] a.df [1, 2, 3]
+p41_hasattr                          False
+p42_getitem_mask                     !! TypeError: AgentSet.get() missing 1 required positional argument: 'attr_names'
+p43_get_no_args                      !! TypeError: AgentSet.get() missing 1 required positional argument: 'attr_names'
+p44_get_expr                         get(col*10) -> [1, 2, 3]
+p45_get_single_list                  Series
+p46_getitem_active                   !! ColumnNotFoundError: unable to find column "active"; valid columns: ["w", "unique_id"]
+p47_reversed                         !! TypeError: 'generator' object is not reversible
+p48_registry_getattr                 !! AttributeError: nope
+p50_discard_partial                  expected 2 left, got 3
+p51_remove_leaves_ghost              !! AttributeError: 'Grid' object has no attribute 'empty_cells'
+p52_stale_ids_after_direct_add       len(set) 3 sets.ids 2
+p53_place_new_agent                  !! ValueError: Some agents are not present in the model
+p54_remove_then_space_remove         !! ValueError: Some agents are not in the model
+p55_remove_all_then_add_seq          !! ShapeError: filter's length: 2 differs from that of the series: 0
+p60_masked_do_add                    expected 6 agents, got 4 [1, 2, 2, 3]
+p61_masked_do_add_first              expected 6 agents, got 4
+p62_masked_do_active                 !! ShapeError: filter's length: 4 differs from that of the series: 2
+p63_masked_do_copies_attrs           3 calls, external log has 1
+p64_masked_do_selection              selected w==1; active after masked do: [1, 3, 4]
+p65_masked_do_order                  [11, 2, 3, 14]
+p66_masked_do_remove                 [1, 2, 3, 4]
+p70_contains_alignment               contains([new, s0]) [True, False] contains([s1]) [False, True]
+p71_registry_shuffle_default         rows shuffled: False
+p72_registry_shuffle_order_of_sets   set order ever changed in 20 shuffles: False
+p73_add_not_inplace_renames          A -> A_1
+p74_sub_noop                         len(sets - a) = 1
+p75_remove_copy_touches_space        sets 1 agents in live space 0
+p76_set_removes_itself               expected ['B'], got ['C']
+p77_replace_dup_names                ['N', 'N']
+p78_do_results_stale_ids             2 1
+p79_empty_set_registered             !! ColumnNotFoundError: unable to find column "unique_id"; valid columns: []
+p80_registry_step_call               dict
+p81_selector_typo                    {}
+p90_deepcopy_model                   copy.sets.model is original: True | set.model is original: True
+p91_deepcopy_model_rng               shuffling the copy advanced the original's RNG: True
+p92_pickle_model                     1 0 True
+p93_reset_none                       seed after reset(None): False
+p94_step_count_super                 2
+p95_space_unset                      !! ValueError: You haven't set the space for the model. Use model.space = your_space
+p96_pos_unset                        !! ValueError: You haven't set the space for the model. Use model.space = your_space
+p97_np_seed                          4
+p98_rename_snake                     A docstring: converted to snake_case
+p99_select_n_too_many                !! ShapeError: cannot take a larger sample than the total population when `with_replacement=false`

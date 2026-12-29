@@ -1,0 +1,58 @@
+<review>\src\verify-merged\mesa_frames\__init__.py 1.36.1
+--1 selection
+select>2, sort desc (want 3,4)                       ([1, 2], 'all:', [4, 3, 2, 1])
+same, expr mask                                      ([3, 4], 'all:', [4, 3, 2, 1])
+select>2, shuffle                                    170/200 wrong
+select>2, df setter reversed                         ([1, 2], 'all:', [4, 3, 2, 1])
+select>2, df setter filter one row                   ShapeError filter's length: 4 differs from that of the series: 3
+select, active w-=1, active h+=1                     ([1, 2, 2, 3], [1, 1, 1, 1])
+select, set unrelated col on all                     ([1, 2, 3, 4], 'all:', [1, 2, 3, 4])
+select, tuple multi col                              ([1, 2, 0, 0], 4)
+select>2, masked do no-op                            ([1, 3, 4], 'all:', [1, 2, 3, 4])
+bare select, add                                     ShapeError filter's length: 4 differs from that of the series: 5
+--2 masked do
+do(birth, w>2)                                       [1, 2, 2, 3]
+do(birth_first, w>2)                                 [1, 2, 3, 4]
+do(die, w>2)                                         [1, 2, 3, 1]
+do(die_plain, w>2)                                   ShapeError filter's length: 4 differs from that of the series: 2
+registry do birth                                    [1, 2, 2, 3]
+do(note)                                             ColumnNotFoundError "count" not found
+do(mv) with self.grid attribute                      ('same grid', False, (0, 2))
+--3 removal and space
+a.remove(ids)                                        (2, 'on grid', 4, 'empty', 0, 'ids', 4)
+a.discard(mask)                                      (2, 'on grid', 4, 'empty', 0, 'ids', 4)
+a -= ids                                             (2, 'on grid', 4, 'empty', 0, 'ids', 4)
+sets.do(remove)                                      (2, 'on grid', 4, 'empty', 0, 'ids', 2)
+sets.remove(ids)                                     TypeError Unsupported selector element type
+sets.discard(ids)                                    TypeError Unsupported selector element type
+sets.remove(set)                                     (0, 4)
+a.remove; then space.remove_agents                   (2, 2)
+space.remove_agents; then a.remove                   (2, 2)
+neighbors include dead (4 cells, 2 alive)            (4, 2)
+remove inplace=False: live grid                      (2, 4, 4)
+do(die,inplace=False): live grid                     ('copy', 1, 'live', 4, 'grid', 4)
+--4 set
+null in bool mask                                    [(100, 5), (None, None), (3, 1)]
+null in expr mask                                    [(100, 5), (None, None), (3, 1)]
+null in select mask                                  ([(100, 5), (None, None), (3, 1)], 3, 0)
+a['active']=False with column active                 [(0, False), (0, False), (0, False)]
+a['active']=False, no such column                    [(0,), (0,), (0,)]
+read a['active']                                     [True, True, True]
+a.set('active',False)                                [(1, False), (2, False), (3, False)]
+a[['x','y']]=DataFrame                               [(10, 10), (20, 20), (30, 30)]
+same 2 rows x 2 cols                                 [(10, 40), (20, 50)]
+a[['x','y']]+=1                                      [(2, 2), (3, 3), (4, 4)]
+duplicate ids mask                                   ([9, 9, 2, 3, 4], 4)
+a[sampled receivers with repl.] += 1                 ([2, 2, 4, 4, 5], 4)
+--6 birth and place
+add + place in step()                                ValueError Some agents are not in the model
+add + place outside do                               ValueError Some agents are not in the model
+sets.do('add'), place                                5
+--9 misc
+a.w += 1                                             ('df', [1, 2, 3, 4], 'a.w', [2, 3, 4, 5], 'instance attr', True)
+a[mask]                                              TypeError AgentSet.get() missing 1 required positional argument: 'attr_names'
+a[expr]                                              TypeError AgentSet.get() missing 1 required positional argument: 'attr_names'
+a['active'] no column                                ColumnNotFoundError unable to find column "active"; valid columns: ["w", "unique_id"]
+a[mask,'w'] / get(None,mask)                         ([3, 4], (2, 1))
+deepcopy(model)                                      ('sets.model is original', True, 'original RNG moved', True, 'c.random is m.random', False)
+deepcopy(model).step()                               ('orig steps', 0, 'copy steps', 1)

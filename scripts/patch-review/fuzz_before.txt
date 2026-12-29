@@ -1,0 +1,26 @@
+##### verify-merged locked
+<review>\src\verify-merged\mesa_frames\__init__.py 1.36.1
+50 seeds x 25 steps, failing seeds: 50
+done: {}
+6 remove_dup after: AssertionError: registry ids | seed 4 ['remove_dup']
+6 set_dup AssertionError: 'accepted duplicate ids' | seed 8 ['to_available', 'to_available', 'do_bump', 'set_dup']
+4 select_func after: AssertionError: inactive | seed 0 ['select_func']
+4 add after: AssertionError: registry ids | seed 5 ['add']
+4 do_birth_place ValueError: 'Some agents are not in the model' | seed 14 ['do_birth_place']
+3 oob AssertionError: 'out of bounds accepted' | seed 11 ['registry_remove', 'shuffle', 'select_func', 'oob']
+3 set_multi after: AssertionError: rows | seed 16 ['shuffle', 'place', 'set_multi']
+2 remove after: AssertionError: registry ids | seed 1 ['move', 'shuffle', 'remove']
+2 set_list after: AssertionError: selection | seed 2 ['select', 'grid_remove', 'remove', 'set_list']
+2 to_available TypeError: "Cannot cast array data from dtype('float64') to dtype('int64') according to the rule 'safe" | seed 12 ['do_copy', 'to_available']
+2 do_birth after: AssertionError: rows | seed 19 ['do_birth']
+2 do_mix after: AssertionError: registry ids | seed 43 ['registry_remove', 'set_list', 'set_cap', 'do_mix']
+1 do_copy ShapeError: "filter's length: 4 differs from that of the series: 0" | seed 6 ['do_copy']
+1 discard after: AssertionError: registry ids | seed 10 ['do_walk', 'df_with', 'set_cap', 'discard']
+1 do_die ShapeError: "filter's length: 4 differs from that of the series: 0" | seed 21 ['sort', 'select', 'do_die']
+1 place IndexError: 'index 5 is out of bounds for axis 0 with size 3' | seed 28 ['place']
+1 do_die after: AssertionError: registry ids | seed 31 ['place', 'shuffle', 'place', 'do_die']
+1 select after: AssertionError: selection | seed 37 ['select']
+1 remove after: ShapeError: filter's length: 3 differs from that of the series: 0 | seed 41 ['set_scalar', 'registry_remove', 'select', 'remove']
+1 do_walk IndexError: 'index 4 is out of bounds for axis 0 with size 2' | seed 45 ['copy', 'set_cap', 'registry_remove', 'do_walk']
+1 registry_remove after: AssertionError: grid agents | seed 46 ['set_add', 'registry_copy', 'do_bump', 'registry_remove']
+1 set_list after: AssertionError: rows | seed 47 ['grid_remove', 'set_list']

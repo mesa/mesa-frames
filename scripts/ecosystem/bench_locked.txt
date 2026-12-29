@@ -1,0 +1,22 @@
+python 3.13.7 | mesa 3.3.1 | polars 1.36.1 | numpy 2.3.5 | gil True | <home>\Documents\GitHub\mesa-frames\mesa_frames\__init__.py
+   agents   impl   init_s  ms/step (median)
+      100   mesa    0.000             0.057
+      100     mf    0.004             5.406
+      100 polars    0.000             0.068
+      100  numpy    0.000             0.011
+     1000   mesa    0.003             1.308
+     1000     mf    0.001             6.139
+     1000 polars    0.000             0.059
+     1000  numpy    0.000             0.016
+    10000   mesa    0.016             8.233
+    10000     mf    0.002             8.680
+    10000 polars    0.000             0.114
+    10000  numpy    0.000             0.065
+   100000   mesa    0.246           138.930
+   100000     mf    0.006            26.358
+   100000 polars    0.000             0.696
+   100000  numpy    0.002             0.665
+  1000000   mesa    2.943          1262.401
+  1000000     mf    0.067           312.312
+  1000000 polars    0.002            15.295
+  1000000  numpy    0.002            15.134

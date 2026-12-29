@@ -1,0 +1,75 @@
+diff --git a/mesa_frames/concrete/agentset.py b/mesa_frames/concrete/agentset.py
+index 75e2bec..c8e224c 100644
+--- a/mesa_frames/concrete/agentset.py
++++ b/mesa_frames/concrete/agentset.py
+@@ -380,7 +380,8 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+         original_index = obj._df.select("unique_id")
+         obj._df = pl.concat([non_masked_df, masked_df], how="diagonal_relaxed")
+         obj._df = original_index.join(obj._df, on="unique_id", how="left")
+-        obj._update_mask(original_index["unique_id"], unique_id_column)
++        if unique_id_column is not None:
++            obj._mask = pl.repeat(True, len(obj._df), dtype=pl.Boolean, eager=True)
+         return obj
+ 
+     def select(
+@@ -406,11 +407,13 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+ 
+     def shuffle(self, inplace: bool = True) -> Self:
+         obj = self._get_obj(inplace)
++        active = obj._active_ids()
+         obj._df = obj._df.sample(
+             fraction=1,
+             shuffle=True,
+             seed=obj.random.integers(np.iinfo(np.int32).max),
+         )
++        obj._restore_active(active)
+         return obj
+ 
+     def sort(
+@@ -425,7 +428,9 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+             descending = not ascending
+         else:
+             descending = [not a for a in ascending]
++        active = obj._active_ids()
+         obj._df = obj._df.sort(by=by, descending=descending, **kwargs)
++        obj._restore_active(active)
+         return obj
+ 
+     def _concatenate_agentsets(
+@@ -515,7 +520,7 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+                     "DataFrame must have a 'unique_id' column or a single boolean column."
+                 )
+         elif mask is None or mask == "all":
+-            return pl.repeat(True, len(self._df))
++            return pl.repeat(True, len(self._df), eager=True)
+         elif mask == "active":
+             return self._mask
+         elif isinstance(mask, Collection):
+@@ -582,6 +587,15 @@ class AgentSet(AbstractAgentSet, PolarsMixin):
+ 
+         return self
+ 
++    def _active_ids(self) -> pl.Series | None:
++        if isinstance(self._mask, pl.Series) and len(self._df):
++            return self._df.filter(self._mask)["unique_id"]
++        return None
++
++    def _restore_active(self, active: pl.Series | None) -> None:
++        if active is not None:
++            self._update_mask(active)
++
+     def _update_mask(
+         self, original_active_indices: pl.Series, new_indices: pl.Series | None = None
+     ) -> None:
+diff --git a/mesa_frames/concrete/agentsetregistry.py b/mesa_frames/concrete/agentsetregistry.py
+index b494e0b..2d4a41d 100644
+--- a/mesa_frames/concrete/agentsetregistry.py
++++ b/mesa_frames/concrete/agentsetregistry.py
+@@ -716,6 +716,7 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
+     @property
+     def ids(self) -> pl.Series:
+         """Public view of all agent unique_id values across contained sets."""
++        self._recompute_ids()
+         return self._ids
+ 
+     @overload

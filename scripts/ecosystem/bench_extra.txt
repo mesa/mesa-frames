@@ -1,0 +1,21 @@
+n=1000: README API 8.70 ms/step; same AgentSet, direct df write 0.15 ms/step
+n=100000: README API 31.66 ms/step; same AgentSet, direct df write 1.85 ms/step
+n=1000000: README API 386.52 ms/step; same AgentSet, direct df write 19.40 ms/step
+100 agents, 100 steps: total s 0.869
+         362274 function calls (361874 primitive calls) in 0.869 seconds
+
+   Ordered by: internal time
+   List reduced from 224 to 6 due to restriction <6>
+
+   ncalls  tottime  percall  cumtime  percall filename:lineno(function)
+     2700    0.385    0.000    0.474    0.000 {method 'collect' of 'builtins.PyLazyFrame' objects}
+    76900    0.024    0.000    0.035    0.000 {built-in method builtins.isinstance}
+     2700    0.020    0.000    0.524    0.000 <home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\polars\lazyframe\frame.py:2198(collect)
+     2700    0.018    0.000    0.554    0.000 <home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\polars\lazyframe\opt_flags.py:312(wrapper)
+     4000    0.014    0.000    0.033    0.000 <home>\AppData\Local\Programs\Python\Python313\Lib\inspect.py:919(getfile)
+      500    0.011    0.000    0.079    0.000 <home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\polars\_utils\various.py:455(find_stacklevel)
+
+
+grid 45x45, 1000 agents: place_to_empty 14.6 ms; move_to_empty 10.5 ms; get_neighborhood 8.4 ms
+grid 142x142, 10000 agents: place_to_empty 37.2 ms; move_to_empty 36.2 ms; get_neighborhood 11.0 ms
+grid 448x448, 100000 agents: place_to_empty 283.1 ms; move_to_empty 296.8 ms; get_neighborhood 51.0 ms

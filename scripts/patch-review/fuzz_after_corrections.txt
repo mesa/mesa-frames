@@ -1,0 +1,16 @@
+##### fixes-final locked
+<review>\src\fixes-final\mesa_frames\__init__.py 1.36.1
+55 seeds x 25 steps, failing seeds: 0
+done: {'add': 72, 'select': 71, 'neigh': 47, 'do_birth': 45, 'place': 42, 'set_list': 40, 'do_die': 40, 'set_dup': 39, 'remove_dup': 38, 'registry_remove': 37, 'select_n': 37, 'registry_copy': 35, 'discard': 35, 'shuffle': 35, 'do_birth_place': 34, 'do_walk': 34, 'select_func': 33, 'grid_remove': 33, 'df_reverse': 32, 'set_add': 31, 'grid_copy': 31, 'do_mix': 31, 'do_copy': 31, 'set_multi': 30, 'do_bump': 30, 'sort': 30, 'df_with': 29, 'to_empty': 27, 'copy': 27, 'move': 26, 'to_available': 26, 'set_scalar': 26, 'set_cap': 25, 'oob': 25, 'remove': 23, 'swap': 8}
+##### fixes-final locked
+<review>\src\fixes-final\mesa_frames\__init__.py 1.36.1
+55 seeds x 25 steps, failing seeds: 0
+done: {'select': 75, 'add': 73, 'do_copy': 49, 'set_scalar': 43, 'do_die': 43, 'set_list': 41, 'neigh': 39, 'do_birth': 38, 'registry_remove': 38, 'select_func': 37, 'place': 36, 'do_birth_place': 36, 'do_mix': 36, 'shuffle': 36, 'df_with': 36, 'set_multi': 36, 'do_bump': 35, 'registry_copy': 34, 'grid_copy': 33, 'sort': 32, 'to_empty': 32, 'select_n': 31, 'set_add': 30, 'df_reverse': 29, 'remove_dup': 28, 'set_cap': 28, 'grid_remove': 27, 'copy': 27, 'set_dup': 26, 'discard': 24, 'do_walk': 24, 'remove': 23, 'to_available': 23, 'move': 19, 'oob': 12, 'swap': 2}
+##### fixes-final new
+<review>\src\fixes-final\mesa_frames\__init__.py 2.2.0
+55 seeds x 25 steps, failing seeds: 0
+done: {'add': 77, 'select': 73, 'do_mix': 46, 'place': 45, 'registry_copy': 41, 'do_birth_place': 41, 'select_n': 41, 'shuffle': 40, 'sort': 40, 'grid_copy': 39, 'do_birth': 39, 'set_scalar': 36, 'set_cap': 36, 'select_func': 35, 'df_reverse': 35, 'do_die': 35, 'neigh': 34, 'do_bump': 34, 'set_add': 34, 'registry_remove': 32, 'remove': 31, 'set_multi': 31, 'copy': 31, 'do_copy': 31, 'remove_dup': 30, 'set_dup': 28, 'discard': 26, 'do_walk': 26, 'set_list': 26, 'df_with': 25, 'to_empty': 24, 'grid_remove': 19, 'move': 18, 'to_available': 17, 'swap': 13, 'oob': 13}
+##### fixes-final new
+<review>\src\fixes-final\mesa_frames\__init__.py 2.2.0
+55 seeds x 25 steps, failing seeds: 0
+done: {'add': 76, 'select': 75, 'registry_copy': 48, 'remove_dup': 47, 'place': 43, 'select_func': 42, 'set_scalar': 41, 'select_n': 40, 'do_mix': 39, 'do_copy': 38, 'df_reverse': 38, 'grid_copy': 37, 'df_with': 36, 'do_die': 36, 'registry_remove': 35, 'copy': 35, 'set_list': 34, 'do_birth_place': 34, 'set_dup': 34, 'neigh': 34, 'do_birth': 33, 'remove': 31, 'shuffle': 31, 'grid_remove': 31, 'do_bump': 28, 'set_multi': 28, 'do_walk': 26, 'set_cap': 25, 'sort': 24, 'move': 24, 'discard': 23, 'set_add': 22, 'to_empty': 19, 'to_available': 15, 'oob': 15, 'swap': 2}

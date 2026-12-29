@@ -1,0 +1,6 @@
+404 https://github.com/YOUR_USERNAME/mesa-frames.git ['CONTRIBUTING.md']
+000 http://127.0.0.1:8000 ['CONTRIBUTING.md']
+302 http://mars.gmu.edu/bitstream/handle/1920/9070/Comer_gmu_0883E_10539.pdf ['docs\\general\\user-guide\\0_getting-started.md']
+404 https://docs.pola.rs/user-guide/expressions/user-defined-functions/ ['docs\\general\\user-guide\\0_getting-started.md']
+403 https://direct.mit.edu/books/monograph/2503/Growing-Artificial-SocietiesSocial-Science-from ['docs\\general\\tutorials\\3_advanced_tutorial.py']
+checked 214

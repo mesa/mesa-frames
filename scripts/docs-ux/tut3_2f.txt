@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "<review>\scripts\docs-ux\tut\3_advanced_tutorial.py", line 75, in <module>
+    from numba import njit
+ModuleNotFoundError: No module named 'numba'. Did you mean: 'numpy'?
+exit 1

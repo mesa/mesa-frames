@@ -1,0 +1,21 @@
+['AMBER GPU', 'AMBER oop CPU', 'AMBER vectorized CPU', 'AgentPy', 'Agents.jl', 'FLAME GPU 2', 'Melodie', 'Mesa', 'SimPy', 'mesa-frames']
+schelling 1000 {'AMBER GPU': 0.163, 'AMBER vectorized CPU': 0.037, 'AMBER oop CPU': 0.322, 'Mesa': 0.286, 'mesa-frames': 0.067, 'Agents.jl': 0.003, 'FLAME GPU 2': 0.631}
+schelling 10000 {'AMBER GPU': 0.168, 'AMBER vectorized CPU': 0.061, 'AMBER oop CPU': 3.229, 'Mesa': 2.976, 'mesa-frames': 0.101, 'Agents.jl': 0.03, 'FLAME GPU 2': 0.681}
+schelling 100000 {'AMBER GPU': 0.178, 'AMBER vectorized CPU': 0.402, 'AMBER oop CPU': 36.124, 'Mesa': 36.218, 'mesa-frames': 0.572, 'Agents.jl': 0.451, 'FLAME GPU 2': 1.088}
+schelling 1000000 {'AMBER GPU': 0.183, 'AMBER vectorized CPU': 4.598, 'AMBER oop CPU': 451.281, 'Mesa': 460.798, 'mesa-frames': 8.453, 'Agents.jl': 4.286, 'FLAME GPU 2': 5.203}
+schelling 10000000 {'AMBER GPU': 0.39, 'AMBER vectorized CPU': 96.458, 'AMBER oop CPU': 'budget_exceeded', 'Mesa': 'budget_exceeded', 'mesa-frames': 112.84, 'Agents.jl': 131.604, 'FLAME GPU 2': 46.553}
+sir 1000 {'AMBER GPU': 0.065, 'AMBER vectorized CPU': 0.928, 'AMBER oop CPU': 0.948, 'Mesa': 0.69, 'mesa-frames': 1.139, 'Agents.jl': 0.003, 'FLAME GPU 2': 0.551}
+sir 10000 {'AMBER GPU': 0.063, 'AMBER vectorized CPU': 3.151, 'AMBER oop CPU': 8.678, 'Mesa': 6.644, 'mesa-frames': 3.93, 'Agents.jl': 0.022, 'FLAME GPU 2': 0.613}
+sir 100000 {'AMBER GPU': 0.065, 'AMBER vectorized CPU': 10.084, 'AMBER oop CPU': 112.796, 'Mesa': 96.026, 'mesa-frames': 12.478, 'Agents.jl': 0.367, 'FLAME GPU 2': 1.213}
+sir 1000000 {'AMBER GPU': 0.104, 'AMBER vectorized CPU': 48.324, 'AMBER oop CPU': 'budget_exceeded', 'Mesa': 'budget_exceeded', 'mesa-frames': 65.886, 'Agents.jl': 5.252, 'FLAME GPU 2': 7.303}
+sir 10000000 {'AMBER GPU': 2.476, 'AMBER vectorized CPU': 527.38, 'AMBER oop CPU': 'skipped_after_stop', 'Mesa': 'skipped_after_stop', 'mesa-frames': 'budget_exceeded', 'Agents.jl': 'budget_exceeded', 'FLAME GPU 2': 72.443}
+walk 1000 {'AMBER GPU': 0.028, 'AMBER vectorized CPU': 0.022, 'AMBER oop CPU': 0.373, 'Mesa': 0.361, 'mesa-frames': 0.037, 'Agents.jl': 0.001, 'FLAME GPU 2': 0.538}
+walk 10000 {'AMBER GPU': 0.029, 'AMBER vectorized CPU': 0.03, 'AMBER oop CPU': 3.41, 'Mesa': 3.602, 'mesa-frames': 0.056, 'Agents.jl': 0.006, 'FLAME GPU 2': 0.571}
+walk 100000 {'AMBER GPU': 0.03, 'AMBER vectorized CPU': 0.148, 'AMBER oop CPU': 35.639, 'Mesa': 38.587, 'mesa-frames': 0.359, 'Agents.jl': 0.067, 'FLAME GPU 2': 0.96}
+walk 1000000 {'AMBER GPU': 0.033, 'AMBER vectorized CPU': 1.439, 'AMBER oop CPU': 359.991, 'Mesa': 386.129, 'mesa-frames': 5.169, 'Agents.jl': 1.123, 'FLAME GPU 2': 4.937}
+walk 10000000 {'AMBER GPU': 0.171, 'AMBER vectorized CPU': 16.308, 'AMBER oop CPU': 'budget_exceeded', 'Mesa': 'budget_exceeded', 'mesa-frames': 54.859, 'Agents.jl': 16.495, 'FLAME GPU 2': 43.732}
+wealth 1000 {'AMBER GPU': 0.043, 'AMBER vectorized CPU': 0.022, 'AMBER oop CPU': 0.146, 'Mesa': 0.071, 'mesa-frames': 0.035, 'Agents.jl': 0.001, 'FLAME GPU 2': 0.55}
+wealth 10000 {'AMBER GPU': 0.044, 'AMBER vectorized CPU': 0.042, 'AMBER oop CPU': 1.235, 'Mesa': 0.668, 'mesa-frames': 0.056, 'Agents.jl': 0.01, 'FLAME GPU 2': 0.587}
+wealth 100000 {'AMBER GPU': 0.045, 'AMBER vectorized CPU': 0.402, 'AMBER oop CPU': 12.353, 'Mesa': 7.282, 'mesa-frames': 0.357, 'Agents.jl': 0.131, 'FLAME GPU 2': 0.987}
+wealth 1000000 {'AMBER GPU': 0.049, 'AMBER vectorized CPU': 4.287, 'AMBER oop CPU': 125.51, 'Mesa': 78.141, 'mesa-frames': 4.841, 'Agents.jl': 2.307, 'FLAME GPU 2': 3.998}
+wealth 10000000 {'AMBER GPU': 0.229, 'AMBER vectorized CPU': 52.118, 'AMBER oop CPU': 'budget_exceeded', 'Mesa': 'budget_exceeded', 'mesa-frames': 59.342, 'Agents.jl': 40.746, 'FLAME GPU 2': 33.962}

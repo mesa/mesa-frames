@@ -1,0 +1,101 @@
+sets['Sheep'] is the set I made: Sheep
+total placed: 25
+remaining capacity (400-25=375): 375
+remove 5 sheep -> (len, placed, capacity, registry ids) expect (15,20,380,20): ShapeError: filter's length: 0 differs from that of the series: 20
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+add 3 newborns after registering, then place (expect 18,23,23): ShapeError: filter's length: 0 differs from that of the series: 20
+s.pos for all: (['unique_id', 'dim_0', 'dim_1'], 20)
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+move whole set to random_pos: ok
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+over-fill a cell: all sheep in one cell of capacity 4: accepted
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+registry do on one: ok
+remove all sheep: ShapeError: filter's length: 0 differs from that of the series: 20
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+step with empty set: ok
+select on empty set: 20
+add to an emptied set: 21
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+s -= mask expression (expect 0 left): ShapeError: filter's length: 0 differs from that of the series: 20
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+remove(boolean Series): ShapeError: filter's length: 0 differs from that of the series: 20
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+m.sets - Sheep: (1, 5)
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+   warning: DeprecationWarning `is_in` with a collection of the same datatype is ambiguous and deprecated.
+Please use `implode` to return to previous behavior.
+
+See https://github.com/pola-rs/polars/issues/22149 for more informatio
+add int column with float data: ShapeError: filter's length: 0 differs from that of the series: 20
+add without a column: ShapeError: filter's length: 0 differs from that of the series: 20
+cells df: shape: (0, 4)
+┌───────┬───────┬──────────┬──────────┐
+│ dim_0 ┆ dim_1 ┆ capacity ┆ agent_id │
+│ ---   ┆ ---   ┆ ---      ┆ ---      │
+│ i64   ┆ i64   ┆ f64      ┆ u64      │
+╞═══════╪═══════╪══════════╪══════════╡
+└───────┴───────┴──────────┴──────────┘
+get_cells(DataFrame): TypeError: the truth value of a DataFrame is ambiguous
+
+Hint: to check if a DataFrame contains any values, use `is_empty()`.
+set_cells whole grid: ['dim_0', 'dim_1', 'grass', 'capacity', 'agent_id']

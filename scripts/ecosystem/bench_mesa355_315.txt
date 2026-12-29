@@ -1,0 +1,6 @@
+python 3.15.3 mesa 3.5.5
+      100 mesa objects      0.119 ms/step
+     1000 mesa objects      0.870 ms/step
+    10000 mesa objects     10.674 ms/step
+   100000 mesa objects    151.495 ms/step
+  1000000 mesa objects   1820.968 ms/step

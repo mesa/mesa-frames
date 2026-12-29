@@ -1,0 +1,228 @@
+##### verify-merged locked
+<review>\src\verify-merged\mesa_frames\__init__.py 1.36.1
+filter_func_expr: RAISES ShapeError: cannot evaluate two Series of different lengths (4 and 5)  Error originated in expression: '[(true.repeat([dyn int: 4])) & ([(col("w")) > (2
+filter_func_expr_n: 1
+multi_expr_select: RAISES ComputeError: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:   	[(col("w")) > (dyn int: 0)], 	[(col("v")) > (dyn int: 0)], T
+multi_expr_set: RAISES ComputeError: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:   	[(col("w")) > (dyn int: 0)], 	[(col("v")) > (dyn int: 0)], T
+set_expr_value: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+set_expr_scalar: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+set_method_expr: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+set_dict_multi: RAISES ShapeError: unable to add a column of length 0 to a DataFrame of height 4
+set_list_one_col_df_other_name: [5, 6, 7, 8]
+set_two_cols_from_1col_df: {'w': [5, 6, 7, 8], 'v': [5, 6, 7, 8]}
+set_two_cols_renamed_df: {'w': [1, 1, 1, 1], 'v': [1, 1, 1, 1]}
+set_two_cols_numpy2d: RAISES SchemaError: failed to determine supertype of i64 and array[i64, 2]
+set_bytes: RAISES ShapeError: unable to add a column of length 2 to a DataFrame of height 4
+df_setter_int64_ids: RAISES ShapeError: filter's length: 4 differs from that of the series: 3
+df_setter_int64_fresh: RAISES SchemaError: type Int64 is incompatible with expected type UInt64
+df_setter_removes_ghost: (4, 'move ok')
+remove_duplicate_ids_capacity: (3, 14, [[1, 1, 1], [1, 2, 2], [2, 2, 2]])
+space_remove_duplicate_ids_capacity: 15
+remove_unplaced: (4, 5)
+remove_int: (3, 4)
+remove_expr: (2, 4)
+remove_all_str: (0, 4)
+discard_variants: [(0, 4), (4, 4), (2, 4), (2, 4), (3, 4), (4, 4), (2, 4), (0, 4), (4, 4), (4, 4)]
+do_shuffle_all_masked: [[7, 6, 5, 4, 3, 2, 1, 0], [7, 6, 5, 4, 3, 2, 1, 0]]
+masked_do_sees_registry: [(4, 4, 4)]
+masked_do_method_other_set_sample: 4
+masked_do_neighbors: ((8, 2), [1, 2])
+masked_do_move_neighbours: RAISES TypeError: Cannot cast array data from dtype('float64') to dtype('int64') according to the rule 'safe'
+masked_do_write_others: [101, 2, 3, 4]
+torus_pos_forms: [[(1, 2), 'Int64'], [(1, 2), 'Int64'], 'IndexError', 'IndexError', 'IndexError', 'IndexError', [(1, 2), 'Int64'], 'IndexError']
+pos_dtype_after_moves: RAISES IndexError: index 9 is out of bounds for axis 0 with size 5
+oob_torus_lookups: [[(-1, 0, False)], [(7, 0, False)], [(1, 7, 0, 1, 4), (1, 7, 0, 1, 0), (1, 7, 0, 1, 1)], []]
+set_cells_capacity_none: RAISES ValueError: must specify either a fill `value` or `strategy`
+set_cells_capacity: ('accepted', [[1, 1, 1], [0, 1, 1], [1, 1, 0]])
+capacity_zero: ('accepted', 5, 5)
+place_to_empty_zero_capacity: sampled9 placed
+deepcopy_model_deaths: {'copy': (2, 4), 'orig': (4, 4)}
+deepcopy_model_with_dc: RAISES TypeError: cannot pickle '_thread.lock' object
+grid_copy_then_death: (4, 4, 5)
+mask_shared_copy: ([3, 4], [2, 3, 4])
+remove_last_then_add: RAISES ValueError: Some agents are not in the model
+swap_unplaced_or_dup: ShapeError('unable to add a column of length 2 to a DataFrame of height 1')
+swap_inplace_false: (False, True)
+registry_multi_ids: (6, 'unique_id')
+registry_do_mask: RAISES TypeError: Series constructor called with unsupported type 'dict' for the `values` parameter
+set_wrong_len_bool: RAISES ShapeError: filter's length: 2 differs from that of the series: 4
+set_len1_bool: RAISES InvalidOperationError: 'is_in' cannot check for List(Boolean) values in UInt64 data
+select_after_direct_mask_none: 0
+mask_df_dup: [0, 0, 2, 0, 0, 0, 0]
+dc_registry_bug_masked: RAISES ZeroDivisionError: division by zero
+dc_registry_len: RAISES KeyError: 'w'
+dc_incompatible_types: RAISES SchemaError: type String is incompatible with expected type Int64
+dc_max_worker: ok
+dc_empty_set: (0, 4)
+fresh_set_ops: [('shuffle', 0), ('sort', 'ColumnNotFoundError'), ('sel', 0), ('sel2', 'ColumnNotFoundError'), ('active', 0), ('do', 0), ('do2', 'ColumnNotFoundError'), ('dis', 'ColumnNotFoundError'), ('rem', 'ColumnNotFoundError'), ('set', 2), ('setm', 1)]
+##### verify-merged new
+<review>\src\verify-merged\mesa_frames\__init__.py 2.2.0
+filter_func_expr: RAISES ShapeError: cannot evaluate two Series of different lengths (4 and 5)  Error originated in expression: '[(true.repeat([dyn int: 4])) & ([(col("w")) > (2
+filter_func_expr_n: 1
+multi_expr_select: RAISES ComputeError: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:   	[(col("w")) > (dyn int: 0)], 	[(col("v")) > (dyn int: 0)], T
+multi_expr_set: RAISES ComputeError: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:   	[(col("w")) > (dyn int: 0)], 	[(col("v")) > (dyn int: 0)], T
+set_expr_value: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+set_expr_scalar: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+set_method_expr: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+set_dict_multi: RAISES ShapeError: can't broadcast Series 'v' of length 0 to length 4
+set_list_one_col_df_other_name: [5, 6, 7, 8]
+set_two_cols_from_1col_df: {'w': [5, 6, 7, 8], 'v': [5, 6, 7, 8]}
+set_two_cols_renamed_df: {'w': [1, 1, 1, 1], 'v': [1, 1, 1, 1]}
+set_two_cols_numpy2d: RAISES SchemaError: failed to determine supertype of i64 and array[i64, 2]
+set_bytes: RAISES ShapeError: can't broadcast Series 'b' of length 2 to length 4
+df_setter_int64_ids: RAISES ShapeError: filter's length: 4 differs from that of the series: 3
+df_setter_int64_fresh: RAISES SchemaError: type Int64 is incompatible with expected type UInt64
+df_setter_removes_ghost: (4, 'move ok')
+remove_duplicate_ids_capacity: (3, 14, [[1, 1, 1], [1, 2, 2], [2, 2, 2]])
+space_remove_duplicate_ids_capacity: 15
+remove_unplaced: (4, 5)
+remove_int: (3, 4)
+remove_expr: (2, 4)
+remove_all_str: (0, 4)
+discard_variants: [(0, 4), (4, 4), (2, 4), (2, 4), (3, 4), (4, 4), (2, 4), (0, 4), (4, 4), (4, 4)]
+do_shuffle_all_masked: [[7, 6, 5, 4, 3, 2, 1, 0], [7, 6, 5, 4, 3, 2, 1, 0]]
+masked_do_sees_registry: [(4, 4, 4)]
+masked_do_method_other_set_sample: 4
+masked_do_neighbors: ((8, 2), [1, 2])
+masked_do_move_neighbours: RAISES TypeError: Cannot cast array data from dtype('float64') to dtype('int64') according to the rule 'same_kind'
+masked_do_write_others: [101, 2, 3, 4]
+torus_pos_forms: [[(1, 2), 'Int64'], [(1, 2), 'Int64'], 'IndexError', 'IndexError', 'IndexError', 'IndexError', [(1, 2), 'Int64'], 'IndexError']
+pos_dtype_after_moves: RAISES IndexError: index 9 is out of bounds for axis 0 with size 5
+oob_torus_lookups: [[(-1, 0, False)], [(7, 0, False)], [(1, 7, 0, 1, 4), (1, 7, 0, 1, 0), (1, 7, 0, 1, 1)], []]
+set_cells_capacity_none: RAISES ValueError: must specify either a fill `value` or `strategy`
+set_cells_capacity: ('accepted', [[1, 1, 1], [0, 1, 1], [1, 1, 0]])
+capacity_zero: ('accepted', 5, 5)
+place_to_empty_zero_capacity: sampled9 placed
+deepcopy_model_deaths: {'copy': (2, 4), 'orig': (4, 4)}
+deepcopy_model_with_dc: RAISES TypeError: cannot pickle '_thread.lock' object
+grid_copy_then_death: (4, 4, 5)
+mask_shared_copy: ([3, 4], [2, 3, 4])
+remove_last_then_add: RAISES ValueError: Some agents are not in the model
+swap_unplaced_or_dup: ShapeError("can't broadcast Series 'agent_id' of length 2 to length 1")
+swap_inplace_false: (False, True)
+registry_multi_ids: (6, 'unique_id')
+registry_do_mask: RAISES TypeError: Series constructor called with unsupported type 'dict' for the `values` parameter
+set_wrong_len_bool: RAISES ShapeError: filter's length: 2 differs from that of the series: 4
+set_len1_bool: RAISES InvalidOperationError: 'is_in' cannot check for UInt64 values in List(Boolean) data  This error occurred in the following expression: 	col("unique_id").is_in([Seri
+select_after_direct_mask_none: 0
+mask_df_dup: [0, 0, 2, 0, 0, 0, 0]
+dc_registry_bug_masked: RAISES ZeroDivisionError: division by zero
+dc_registry_len: RAISES KeyError: 'w'
+dc_incompatible_types: RAISES SchemaError: type String is incompatible with expected type Int64  This error occurred with the following context stack: 	[1] failed to vstack column 'x'
+dc_max_worker: ok
+dc_empty_set: (0, 4)
+fresh_set_ops: [('shuffle', 0), ('sort', 'ColumnNotFoundError'), ('sel', 0), ('sel2', 'ColumnNotFoundError'), ('active', 0), ('do', 0), ('do2', 'ColumnNotFoundError'), ('dis', 'ColumnNotFoundError'), ('rem', 'ColumnNotFoundError'), ('set', 2), ('setm', 1)]
+##### fixes-final locked
+<review>\src\fixes-final\mesa_frames\__init__.py 1.36.1
+filter_func_expr: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+filter_func_expr_n: 1
+multi_expr_select: RAISES ComputeError: the name '_mask' passed to `LazyFrame.with_columns` is duplicate  It's possible that multiple expressions are returning the same default col
+multi_expr_set: RAISES ComputeError: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:   	[(col("w")) > (dyn int: 0)], 	[(col("v")) > (dyn int: 0)], T
+set_expr_value: RAISES ShapeError: 'value' must be a scalar value
+set_expr_scalar: [10, 10, 10, 10]
+set_method_expr: RAISES ShapeError: 'value' must be a scalar value
+set_dict_multi: {'w': [4, 3, 2, 1], 'v': ['x', 'x', 'x', 'x']}
+set_list_one_col_df_other_name: RAISES ColumnNotFoundError: "w" not found
+set_two_cols_from_1col_df: RAISES ColumnNotFoundError: "w" not found
+set_two_cols_renamed_df: RAISES ColumnNotFoundError: "w" not found
+set_two_cols_numpy2d: RAISES SchemaError: failed to determine supertype of i64 and array[i64, 2]
+set_bytes: RAISES ShapeError: unable to add a column of length 2 to a DataFrame of height 4
+df_setter_int64_ids: RAISES SchemaError: type Int64 is incompatible with expected type UInt64
+df_setter_int64_fresh: RAISES SchemaError: type Int64 is incompatible with expected type UInt64
+df_setter_removes_ghost: (4, 'move ok')
+remove_duplicate_ids_capacity: (3, 15, [[2, 1, 1], [1, 2, 2], [2, 2, 2]])
+space_remove_duplicate_ids_capacity: 15
+remove_unplaced: (4, 5)
+remove_int: (3, 3)
+remove_expr: (2, 2)
+remove_all_str: (0, 0)
+discard_variants: [(0, 0), (4, 4), (2, 2), (2, 2), (3, 3), (4, 4), (2, 2), (0, 0), (4, 4), 'ValueError']
+do_shuffle_all_masked: [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7]]
+masked_do_sees_registry: [(2, 2, 2)]
+masked_do_method_other_set_sample: 2
+masked_do_neighbors: ((8, 2), [])
+masked_do_move_neighbours: RAISES ValueError: Some agents are not in the model
+masked_do_write_others: RAISES KeyError: "Some 'unique_id' of mask are not present in DataFrame 'unique_id'."
+torus_pos_forms: [[(1, 2), 'Int64'], [(1, 2), 'Int64'], [(2, 4), 'Int64'], [(2, 4), 'Int64'], [(2, 4), 'Int64'], [(2, 4), 'Int64'], [(1, 2), 'Int64'], [(4, 2), 'Int64']]
+pos_dtype_after_moves: (Schema({'agent_id': UInt64, 'dim_0': Int64, 'dim_1': Int64}), Schema({'agent_id': UInt64, 'dim_0': Int64, 'dim_1': Int64}))
+oob_torus_lookups: [[(-1, 0, False)], [(7, 0, False)], [(1, 7, 0, 1, 4), (1, 7, 0, 1, 0), (1, 7, 0, 1, 1)], []]
+set_cells_capacity_none: RAISES ValueError: must specify either a fill `value` or `strategy`
+set_cells_capacity: ('accepted', [[1, 1, 1], [0, 1, 1], [1, 1, 0]])
+capacity_zero: ("ValueError('Not enough capacity in the cells for all agents')", 4, 5)
+place_to_empty_zero_capacity: sampled9 placed
+deepcopy_model_deaths: {'copy': (2, 4), 'orig': (4, 4)}
+deepcopy_model_with_dc: ok
+grid_copy_then_death: (4, 3, 5)
+mask_shared_copy: ([3, 4], [1, 3, 4])
+remove_last_then_add: (1, 1, [7])
+swap_unplaced_or_dup: ([(0, 0), (0, 0), (0, 1), (0, 2), (1, 0)], 5)
+swap_inplace_false: (False, True)
+registry_multi_ids: (6, 'unique_id')
+registry_do_mask: RAISES TypeError: Series constructor called with unsupported type 'dict' for the `values` parameter
+set_wrong_len_bool: RAISES ShapeError: filter's length: 2 differs from that of the series: 4
+set_len1_bool: RAISES InvalidOperationError: 'is_in' cannot check for List(Boolean) values in UInt64 data
+select_after_direct_mask_none: 0
+mask_df_dup: RAISES ValueError: Some agents are in the mask more than once.
+dc_registry_bug_masked: {'x_A': [1, 2, 3, 4], 'step': [0, 0, 0, 0], 'seed': ['1', '1', '1', '1'], 'batch': [0, 0, 0, 0]}
+dc_registry_len: ['x_A', 'step', 'seed', 'batch']
+dc_incompatible_types: ['1', 'a', None]
+dc_max_worker: RAISES TypeError: DataCollector.__init__() got an unexpected keyword argument 'max_worker'
+dc_empty_set: (0, 4)
+fresh_set_ops: [('shuffle', 0), ('sort', 'ColumnNotFoundError'), ('sel', 0), ('sel2', 'ColumnNotFoundError'), ('active', 0), ('do', 0), ('do2', 0), ('dis', 0), ('rem', 'ColumnNotFoundError'), ('set', 2), ('setm', 'ValueError')]
+##### fixes-final new
+<review>\src\fixes-final\mesa_frames\__init__.py 2.2.0
+filter_func_expr: RAISES TypeError: Series constructor called with unsupported type 'Expr' for the `values` parameter
+filter_func_expr_n: 1
+multi_expr_select: RAISES ComputeError: the name '_mask' passed to `LazyFrame.with_columns` is duplicate  It's possible that multiple expressions are returning the same default col
+multi_expr_set: RAISES ComputeError: The predicate passed to 'LazyFrame.filter' expanded to multiple expressions:   	[(col("w")) > (dyn int: 0)], 	[(col("v")) > (dyn int: 0)], T
+set_expr_value: RAISES ShapeError: 'value' must be a scalar value in `repeat`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`  This
+set_expr_scalar: [10, 10, 10, 10]
+set_method_expr: RAISES ShapeError: 'value' must be a scalar value in `repeat`; use a literal or an aggregation such as `.item()`, `.first()` or, for a list, `.implode()`  This
+set_dict_multi: {'w': [4, 3, 2, 1], 'v': ['x', 'x', 'x', 'x']}
+set_list_one_col_df_other_name: RAISES ColumnNotFoundError: "w" not found
+set_two_cols_from_1col_df: RAISES ColumnNotFoundError: "w" not found
+set_two_cols_renamed_df: RAISES ColumnNotFoundError: "w" not found
+set_two_cols_numpy2d: RAISES SchemaError: failed to determine supertype of i64 and array[i64, 2]
+set_bytes: RAISES ShapeError: can't broadcast Series 'b' of length 2 to length 4
+df_setter_int64_ids: RAISES SchemaError: type Int64 is incompatible with expected type UInt64
+df_setter_int64_fresh: RAISES SchemaError: type Int64 is incompatible with expected type UInt64
+df_setter_removes_ghost: (4, 'move ok')
+remove_duplicate_ids_capacity: (3, 15, [[2, 1, 1], [1, 2, 2], [2, 2, 2]])
+space_remove_duplicate_ids_capacity: 15
+remove_unplaced: (4, 5)
+remove_int: (3, 3)
+remove_expr: (2, 2)
+remove_all_str: (0, 0)
+discard_variants: [(0, 0), (4, 4), (2, 2), (2, 2), (3, 3), (4, 4), (2, 2), (0, 0), (4, 4), 'ValueError']
+do_shuffle_all_masked: [[0, 1, 2, 3, 4, 5, 6, 7], [0, 1, 2, 3, 4, 5, 6, 7]]
+masked_do_sees_registry: [(2, 2, 2)]
+masked_do_method_other_set_sample: 2
+masked_do_neighbors: ((8, 2), [])
+masked_do_move_neighbours: RAISES ValueError: Some agents are not in the model
+masked_do_write_others: RAISES KeyError: "Some 'unique_id' of mask are not present in DataFrame 'unique_id'."
+torus_pos_forms: [[(1, 2), 'Int64'], [(1, 2), 'Int64'], [(2, 4), 'Int64'], [(2, 4), 'Int64'], [(2, 4), 'Int64'], [(2, 4), 'Int64'], [(1, 2), 'Int64'], [(4, 2), 'Int64']]
+pos_dtype_after_moves: (Schema({'agent_id': UInt64, 'dim_0': Int64, 'dim_1': Int64}), Schema({'agent_id': UInt64, 'dim_0': Int64, 'dim_1': Int64}))
+oob_torus_lookups: [[(-1, 0, False)], [(7, 0, False)], [(1, 7, 0, 1, 4), (1, 7, 0, 1, 0), (1, 7, 0, 1, 1)], []]
+set_cells_capacity_none: RAISES ValueError: must specify either a fill `value` or `strategy`
+set_cells_capacity: ('accepted', [[1, 1, 1], [0, 1, 1], [1, 1, 0]])
+capacity_zero: ("ValueError('Not enough capacity in the cells for all agents')", 4, 5)
+place_to_empty_zero_capacity: sampled9 placed
+deepcopy_model_deaths: {'copy': (2, 4), 'orig': (4, 4)}
+deepcopy_model_with_dc: ok
+grid_copy_then_death: (4, 3, 5)
+mask_shared_copy: ([3, 4], [1, 3, 4])
+remove_last_then_add: (1, 1, [7])
+swap_unplaced_or_dup: ([(0, 0), (0, 0), (0, 1), (0, 2), (1, 0)], 5)
+swap_inplace_false: (False, True)
+registry_multi_ids: (6, 'unique_id')
+registry_do_mask: RAISES TypeError: Series constructor called with unsupported type 'dict' for the `values` parameter
+set_wrong_len_bool: RAISES ShapeError: filter's length: 2 differs from that of the series: 4
+set_len1_bool: RAISES InvalidOperationError: 'is_in' cannot check for UInt64 values in List(Boolean) data  This error occurred in the following expression: 	col("unique_id").is_in([Seri
+select_after_direct_mask_none: 0
+mask_df_dup: RAISES ValueError: Some agents are in the mask more than once.
+dc_registry_bug_masked: {'x_A': [1, 2, 3, 4], 'step': [0, 0, 0, 0], 'seed': ['1', '1', '1', '1'], 'batch': [0, 0, 0, 0]}
+dc_registry_len: ['x_A', 'step', 'seed', 'batch']
+dc_incompatible_types: ['1', 'a', None]
+dc_max_worker: RAISES TypeError: DataCollector.__init__() got an unexpected keyword argument 'max_worker'
+dc_empty_set: (0, 4)
+fresh_set_ops: [('shuffle', 0), ('sort', 'ColumnNotFoundError'), ('sel', 0), ('sel2', 'ColumnNotFoundError'), ('active', 0), ('do', 0), ('do2', 0), ('dis', 0), ('rem', 'ColumnNotFoundError'), ('set', 2), ('setm', 'ValueError')]

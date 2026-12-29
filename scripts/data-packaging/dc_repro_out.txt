@@ -1,0 +1,95 @@
+3.13.7 polars 1.36.1 <review>\src\data-packaging\mesa_frames\__init__.py
+
+--- memory_flush
+rows before flush 1
+rows after flush  0
+
+--- missing_dir
+dir exists False | rows left in memory 0 | no exception raised
+
+--- two_sets_different_size
+collect: polars.exceptions.ShapeError: could not create a new DataFrame: height of column 'w_B' (2) does not match height of column 'w_A' (3)
+data: shape: (0, 0)
+┌┐
+╞╡
+└┘
+
+--- two_sets_one_has_one_agent
+collect: polars.exceptions.ShapeError: could not create a new DataFrame: height of column 'w_B' (1) does not match height of column 'w_A' (3)
+data: shape: (0, 0)
+┌┐
+╞╡
+└┘
+
+--- two_sets_only_one_has_column
+collect: polars.exceptions.ColumnNotFoundError: "age" not found
+data: shape: (0, 0)
+┌┐
+╞╡
+└┘
+
+--- population_change
+
+STDERR polars.exceptions.ShapeError: filter's length: 0 differs from that of the series: 3
+
+--- dtype_change
+data: polars.exceptions.SchemaError: type Float64 is incompatible with expected type Int64
+
+--- none_then_value
+data: polars.exceptions.SchemaError: type Float64 is incompatible with expected type Null
+
+--- set_added_later
+data: polars.exceptions.ShapeError: unable to append to a DataFrame of width 4 with a DataFrame of width 5
+
+--- empty_set
+
+STDERR polars.exceptions.ShapeError: filter's length: 0 differs from that of the series: 3
+
+--- no_reset_duplicates
+frames written per flush (1 new frame each): [1, 2, 3, 4]
+
+--- second_run_overwrites
+1 file(s) after 2 runs: ['step,seed,batch,n\n0,2,0,3\n']
+
+--- reserved_name
+
+STDERR KeyError: "Agent set 'w' not found"
+
+--- seed_none
+Model() seed column: ['103053119562051012449619503539858870529']
+Model(seed=42): ['42']
+
+--- reporter_typeerror_masked
+
+STDERR polars.exceptions.ColumnNotFoundError: "items" not found
+
+--- set_level_returns_scalar
+collect: builtins.TypeError: Set-level reporter must return polars Series or DataFrame
+
+--- exit_after_flush
+listdir right after flush: 0 of 20
+files after exit: 20
+
+--- exit_without_flush
+collected, exiting without flush
+files after exit: 0
+
+--- trigger_attr
+rows after setting dc.trigger = always (as in tutorial 4): 0
+rows, no trigger given, conditional_collect(): 0
+
+--- api_doc_example
+DataCollector(model_reporters=..., agent_reporters='x'): builtins.TypeError: DataCollector.__init__() missing 1 required positional argument: 'model'
+
+--- threads_leak
+threads alive with 20 kept collectors: 81
+
+--- copy_model
+deepcopy(model): builtins.TypeError: cannot pickle '_thread.lock' object
+pickle.dumps(model): builtins.AttributeError: Can't get local object 'setup.<locals>.A'
+
+--- snapshot_isolation
+[0, 1, 2, 2, 3, 4]
+
+--- invalid_storage
+storage='sqlite': <mesa_frames.concrete.datacollector.DataCollector object at 0x000001F6D0C2D2B0>

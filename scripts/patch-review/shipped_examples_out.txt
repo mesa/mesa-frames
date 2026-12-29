@@ -1,0 +1,56 @@
+##### verify-merged locked
+<review>\src\verify-merged\mesa_frames\__init__.py 1.36.1
+boltzmann 1 (50, 0.57845272) 5000
+  0.16 s
+boltzmann 2 (50, 0.5819582400000001) 5000
+  0.15 s
+sugarscape shipped 1 (60, 63.8217, 16466.0, 258.0, 0.3244, -0.8086, 0.2883) ghosts 142 3.96 s
+sugarscape freed   1 (60, 64.5326, 16843.0, 261.0, 0.3128, -0.8267, 0.2496) ghosts 0 3.75 s
+sugarscape shipped 2 (60, 65.4078, 16679.0, 255.0, 0.3011, -0.835, 0.2938) ghosts 145 3.51 s
+sugarscape freed   2 (60, 66.722, 17281.0, 259.0, 0.3078, -0.8398, 0.2826) ghosts 0 3.32 s
+Traceback (most recent call last):
+  File "<review>\scripts\patch-review\shipped_examples.py", line 21, in <module>
+    sys.modules["tut"]=types.ModuleType("tut"); ns=sys.modules["tut"].__dict__; exec(compile("\n".join(src[:cut-1]),"tut","exec"),ns)
+                                                                                ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "tut", line 806, in <module>
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\decorators.py", line 227, in wrapper
+    disp.enable_caching()
+    ~~~~~~~~~~~~~~~~~~~^^
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\dispatcher.py", line 811, in enable_caching
+    self._cache = FunctionCache(self.py_func)
+                  ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\caching.py", line 687, in __init__
+    self._impl = self._impl_class(py_func)
+                 ~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\caching.py", line 423, in __init__
+    raise RuntimeError("cannot cache function %r: no locator available "
+                       "for file %r" % (qualname, source_path))
+RuntimeError: cannot cache function '_numba_should_replace': no locator available for file 'tut'
+##### fixes-final locked
+<review>\src\fixes-final\mesa_frames\__init__.py 1.36.1
+boltzmann 1 (50, 0.57845272) 5000
+  0.14 s
+boltzmann 2 (50, 0.5819582400000001) 5000
+  0.11 s
+sugarscape shipped 1 (60, 64.5326, 16843.0, 261.0, 0.3128, -0.8267, 0.2496) ghosts 0 3.28 s
+sugarscape freed   1 (60, 64.5326, 16843.0, 261.0, 0.3128, -0.8267, 0.2496) ghosts 0 3.05 s
+sugarscape shipped 2 (60, 66.722, 17281.0, 259.0, 0.3078, -0.8398, 0.2826) ghosts 0 3.03 s
+sugarscape freed   2 (60, 66.722, 17281.0, 259.0, 0.3078, -0.8398, 0.2826) ghosts 0 3.13 s
+Traceback (most recent call last):
+  File "<review>\scripts\patch-review\shipped_examples.py", line 21, in <module>
+    sys.modules["tut"]=types.ModuleType("tut"); ns=sys.modules["tut"].__dict__; exec(compile("\n".join(src[:cut-1]),"tut","exec"),ns)
+                                                                                ~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "tut", line 806, in <module>
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\decorators.py", line 227, in wrapper
+    disp.enable_caching()
+    ~~~~~~~~~~~~~~~~~~~^^
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\dispatcher.py", line 811, in enable_caching
+    self._cache = FunctionCache(self.py_func)
+                  ~~~~~~~~~~~~~^^^^^^^^^^^^^^
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\caching.py", line 687, in __init__
+    self._impl = self._impl_class(py_func)
+                 ~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "<home>\Documents\GitHub\mesa-frames\.venv\Lib\site-packages\numba\core\caching.py", line 423, in __init__
+    raise RuntimeError("cannot cache function %r: no locator available "
+                       "for file %r" % (qualname, source_path))
+RuntimeError: cannot cache function '_numba_should_replace': no locator available for file 'tut'

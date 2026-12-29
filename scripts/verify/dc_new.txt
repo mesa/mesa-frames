@@ -1,0 +1,14 @@
+memory storage: collect, flush                (0, 0)
+memory, reset_memory=False                    (1, 4)
+csv, missing folder                           (False, (0, 0))
+parquet, missing folder                       (False, (0, 0))
+csv ok: files straight after flush / later    (0, ['model_step0_batch0.csv'])
+agent reporter, sets 2+2                      [(1, 1, 0, '1', 0), (1, 1, 0, '1', 0)]
+agent reporter, sets 3+2                      ShapeError could not create a new DataFrame: height of column 'w_B' (2) does not match height of column 'w_A' (3)
+callable, sets 3+2                            KeyError 'wealth'
+reporter 0 then 0.5                           SchemaError type Float64 is incompatible with expected type Int64  This error occurred with the following context stack: 	[1] failed to vstack
+reporter None then 1.0                        SchemaError type Float64 is incompatible with expected type Null  This error occurred with the following context stack: 	[1] failed to vstack 
+reporter mean of empty set (None) later       [1.0, None]
+agent column int -> float                     SchemaError type Float64 is incompatible with expected type Int64  This error occurred with the following context stack: 	[1] failed to vstack
+two runs, same folder                         (['model_step0_batch0.csv'], [2])
+user guide loop (./data)                      (False, (0, 0))
