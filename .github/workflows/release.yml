@@ -18,8 +18,10 @@ jobs:
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uv build
-      - name: Import the wheel without development dependencies
-        run: uv run --isolated --no-project --with dist/*.whl python -P -c "import mesa_frames; print(mesa_frames.__version__)"
+      - name: Run the README example with the wheel, without development dependencies
+        run: |
+          sed -n '/^```python/,/^```/{/^```/d;p}' README.md > /tmp/example.py
+          uv run --isolated --no-project --with dist/*.whl python -P /tmp/example.py
       - name: Check that the tag matches the version
         if: github.event_name == 'push'
         run: test -f "dist/mesa_frames-${GITHUB_REF_NAME#v}.tar.gz"

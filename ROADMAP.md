@@ -1,63 +1,19 @@
 # Roadmap
 
-This document outlines the near-term roadmap for mesa-frames as of October 2025.
+As of December 2026. mesa-frames is for models whose population is naturally a table and whose rules work on whole groups, with roughly 100,000 agents or more on one machine. What it should become, and whether to go on with it next to Mesa 4's own columns, is discussed in [#235](https://github.com/mesa/mesa-frames/discussions/235).
 
-## 1) LazyFrames for Polars + GPU
+## Next: 0.3.0
 
-Switch Polars usage from eager to `LazyFrame` to enable better query optimization and GPU acceleration.
+- **Speed**, mostly of agents that choose a cell on a grid: [#108](https://github.com/mesa/mesa-frames/issues/108) and [#225](https://github.com/mesa/mesa-frames/issues/225). This comes from the `performance-improvement-sugarscape` branch and will change the grid.
 
-Related issues:
+## Later, if somebody wants to work on it
 
-- [#52: Use of LazyFrames for Polars implementation](https://github.com/mesa/mesa-frames/issues/52)
+- A model that also is a `mesa.Model`, after Mesa 4.0, so that Mesa's events and recording work: [#213](https://github.com/mesa/mesa-frames/issues/213).
+- Examples in mesa-examples: [#92](https://github.com/mesa/mesa-frames/issues/92).
+- A paper: [#90](https://github.com/mesa/mesa-frames/issues/90).
 
-- [#144: Switch to LazyFrame for Polars implementation (PR)](https://github.com/mesa/mesa-frames/pull/144)
+## Not planned, unless somebody wants to own it
 
-- [#89: Investigate Ibis or Narwhals for backend flexibility](https://github.com/mesa/mesa-frames/issues/89)
+LazyFrames ([#52](https://github.com/mesa/mesa-frames/issues/52)), other DataFrame libraries than Polars, support for GPUs, networks, continuous space, and visualisation.
 
-- [#122: Deprecate DataFrameMixin (remove during LazyFrames refactor)](https://github.com/mesa/mesa-frames/issues/122)
-
-Progress and next steps:
-
-- Land [#144](https://github.com/mesa/mesa-frames/pull/144) and convert remaining eager paths to lazy.
-
-- Validate GPU execution paths and benchmark improvements.
-
-- Revisit Ibis/Narwhals after LazyFrame stabilization.
-
-- Fold DataFrameMixin removal into the LazyFrames transition ([#122](https://github.com/mesa/mesa-frames/issues/122)).
-
----
-
-## 2) AgentSet Enhancements
-
-Expose movement methods from `AgentContainer` and provide optimized utilities for "move to optimal" workflows.
-
-Related issues:
-
-- [#108: Adding abstraction of optimal agent movement](https://github.com/mesa/mesa-frames/issues/108)
-
-- [#118: Adds move_to_optimal in DiscreteSpaceDF (PR)](https://github.com/mesa/mesa-frames/pull/118)
-
-- [#82: Add movement methods to AgentContainer](https://github.com/mesa/mesa-frames/issues/82)
-
-Next steps:
-
-- Consolidate movement APIs under `AgentContainer`.
-
-- Keep conflict resolution simple, vectorized, and well-documented.
-
----
-
-## 3) Research & Publication
-
-JOSS paper preparation and submission.
-
-Related items:
-
-- [#90: JOSS paper for the package](https://github.com/mesa/mesa-frames/issues/90)
-
-- [#107: paper - Adding Statement of Need (PR)](https://github.com/mesa/mesa-frames/pull/107)
-
----
-
-See [our contribution guide](/mesa-frames/contributing/) and browse all open items at <https://github.com/mesa/mesa-frames/issues>
+See the [contribution guide](/mesa-frames/contributing/) and the [open issues](https://github.com/mesa/mesa-frames/issues).

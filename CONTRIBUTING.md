@@ -16,10 +16,7 @@ Before you begin contributing, ensure that you have the necessary tools installe
 
 - **Install Python** (at least the version specified in `requires-python` of `pyproject.toml`). 🐍
 
--- We recommend using a virtual environment manager like:
-
-    - [Astral's UV](https://docs.astral.sh/uv/#installation) 🌟
-    - [Hatch](https://hatch.pypa.io/latest/install/) 🏗️
+- **Install [uv](https://docs.astral.sh/uv/#installation)**, which manages the virtual environment. 🌟
 
 - Install **pre-commit** to enforce code quality standards before pushing changes:
 
@@ -67,10 +64,10 @@ Before you begin contributing, ensure that you have the necessary tools installe
 We manage the development environment with [uv](https://docs.astral.sh/uv/):
 
 ```sh
-uv sync --all-extras
+uv sync
 ```
 
-This creates `.venv/` and installs mesa-frames with the development extras.
+This creates `.venv/` and installs mesa-frames with everything you need to develop it.
 
 #### **Step 4: Make and Commit Changes** ✨
 
@@ -109,7 +106,7 @@ This creates `.venv/` and installs mesa-frames with the development extras.
 
   Quick facts:
 
-- Automatically enabled in: Hatch dev env (`hatch shell dev`), VS Code debugger, and VS Code test runs.
+- Automatically enabled in: the tests, the VS Code debugger, and VS Code test runs.
 - Enable manually by exporting `MESA_FRAMES_RUNTIME_TYPECHECKING=1` (any of 1/true/yes).
 - Use only for development/debugging; adds overhead—disable for performance measurements or large simulations.
 - Unset with your shell (e.g. `unset`/`Remove-Item Env:` depending on shell) to turn it off.

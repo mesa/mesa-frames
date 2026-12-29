@@ -1,5 +1,5 @@
 # ──────────────────────────────────────────────────────────────────────────────
-# Build system (unchanged)
+# Build system
 # ──────────────────────────────────────────────────────────────────────────────
 [build-system]
 requires       = ["hatchling"]
@@ -7,11 +7,11 @@ build-backend  = "hatchling.build"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Project metadata (updated dependency versions)
+# Project metadata
 # ──────────────────────────────────────────────────────────────────────────────
 [project]
 name            = "mesa_frames"
-description     = "An extension to the Mesa framework which uses Polars DataFrames for enhanced performance"
+description     = "Agent-based models with many simple agents, stored in Polars DataFrames"
 authors         = [
   { name = "Project Mesa Team", email = "projectmesa@googlegroups.com" },
   { name = "Adam Amer" },
@@ -19,7 +19,7 @@ authors         = [
 license         = { text = "MIT" }
 readme          = "README.md"
 keywords        = [
-  "simulation", "simulation-environment", "gis", "simulation-framework",
+  "simulation", "simulation-environment", "simulation-framework", "polars",
   "agent-based-modeling", "complex-systems", "spatial-models", "mesa",
   "complexity-analysis", "modeling-agents", "agent-based-modelling",
 ]
@@ -28,23 +28,25 @@ classifiers     = [
   "Intended Audience :: Science/Research",
   "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Scientific/Engineering :: Artificial Life",
 ]
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies    = [
-  "numpy>=2.0.2",
-  "pyarrow>=20.0.0",
-  # polars._typing added in 1.0.0
-  "polars>=1.30.0",
-  "psycopg2-binary>=2.9.10",
-  "boto3>=1.35.91",
-  "typing-extensions>=4.15.0",
+  "numpy>=2.1.0",
+  "polars>=1.35.2",
 ]
 dynamic         = ["version"]
 
 [project.urls]
 Documentation = "https://mesa.github.io/mesa-frames"
-Repository    = "https://github.com/mesa/mesa-frames.git"
+Repository    = "https://github.com/mesa/mesa-frames"
+Issues        = "https://github.com/mesa/mesa-frames/issues"
+Changelog     = "https://github.com/mesa/mesa-frames/blob/main/CHANGELOG.md"
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -73,14 +75,13 @@ docs = [
   "mkdocs-minify-plugin>=0.8.0",
   "mkdocs-include-markdown-plugin>=7.1.5",
   "sphinx>=7.4.7",
-  "sphinx-rtd-theme>=3.0.2",
   "numpydoc>=1.8.0",
   "pydata-sphinx-theme>=0.16.1",
   "sphinx-copybutton>=0.5.2",
   "sphinx-design>=0.6.1",
   "autodocsumm>=0.2.14",
   "seaborn>=0.13.2",
-  "sphinx-autobuild>=2025.8.25",
+  "numba>=0.62",
   "mesa>=3.2.0",
 ]
 
@@ -88,7 +89,6 @@ docs = [
 dev = [
   { include-group = "test" },
   { include-group = "docs" },
-  "numba>=0.62",
   "ruff>=0.11.12",
   "pre-commit>=4.2.0",
 ]
@@ -100,24 +100,6 @@ dev = [
 [tool.hatch.version]
 path = "mesa_frames/__init__.py"
 
-# Ask Hatch to use uv as the installer everywhere for speed.
-[tool.hatch.envs.default]
-installer = "uv"
-
-# Testing environment ‒ installs ONLY the "test" group
-[tool.hatch.envs.test]
-dependencies = [{ include-group = "test" }]
-
-# Docs build environment
-[tool.hatch.envs.docs]
-dependencies = [{ include-group = "docs" }]
-
-# Dev environment (inherits uv installer)
-[tool.hatch.envs.dev]
-dependencies = [{ include-group = "dev" }]
-env = { MESA_FRAMES_RUNTIME_TYPECHECKING = "true" }
-
-# Wheel build – unchanged
 [tool.hatch.build.targets.wheel]
 packages = ["mesa_frames"]
 
@@ -134,7 +116,7 @@ mesa-frames = { workspace = true }
 
 
 # ──────────────────────────────────────────────────────────────────────────────
-# Ruff linter – unchanged
+# Ruff linter
 # ──────────────────────────────────────────────────────────────────────────────
 [tool.ruff.lint]
 select = ["D"]
