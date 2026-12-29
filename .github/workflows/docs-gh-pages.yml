@@ -8,18 +8,19 @@ on:
     paths:
       - 'mkdocs.yml'
       - 'docs/**'
-  pull_request:                    # preview only when docs are touched
+      - 'mesa_frames/**'
+      - '*.md'
+  pull_request:                    # only a check that the docs build
     branches: [ '**' ]
     paths:
       - 'mkdocs.yml'
       - 'docs/**'
+      - 'mesa_frames/**'
+      - '*.md'
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -54,15 +55,15 @@ jobs:
               dest="${src%.py}.ipynb"
               echo "Converting $src -> $dest"
               # jupytext will write the .ipynb alongside the source file
-              uv run jupytext --to notebook "$src"
+              jupytext --to notebook "$src"
             done
           fi
 
       - name: Build MkDocs site
-        run: uv run mkdocs build --config-file mkdocs.yml --site-dir ./site
+        run: mkdocs build --config-file mkdocs.yml --site-dir ./site
 
       - name: Build Sphinx docs (API)
-        run: uv run sphinx-build -b html docs/api site/api
+        run: sphinx-build -b html docs/api site/api
 
       - name: Upload site artifact
         uses: actions/upload-artifact@v4
@@ -76,7 +77,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      pages: write
     steps:
       - uses: actions/download-artifact@v4
         with: { name: site, path: site }

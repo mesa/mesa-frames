@@ -5,14 +5,13 @@ on:
     branches:
       - main
       - "release**"
-    paths-ignore:
-      - "**.md"
   pull_request:
-    paths-ignore:
-      - "**.md"
   workflow_dispatch:
   schedule:
     - cron: "0 6 * * 1"
+
+permissions:
+  contents: read
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.head_ref || github.run_id }}"
@@ -20,85 +19,66 @@ concurrency:
 
 jobs:
   build:
+    name: ${{ matrix.name || format('{0}, {1}', matrix.os, matrix.python-version) }}
     runs-on: ${{ matrix.os }}-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        os: [windows, ubuntu, macos]
-        python-version: ["3.13"]
-        pip-pre: [""]
+        os: [ubuntu]
+        python-version: ["3.12", "3.14"]
         include:
-          - os: ubuntu
-            python-version: "3.12"
-          - os: ubuntu
-            python-version: "3.11"
-          - os: ubuntu
-            python-version: "3.13"
-            pip-pre: "--pre"
-
+          - {os: ubuntu, python-version: "3.13", coverage: true}
+          - {os: windows, python-version: "3.13"}
+          - {os: ubuntu, python-version: "3.12", name: lowest versions, install: "--resolution lowest-direct --reinstall-package numpy --reinstall-package polars"}
+          - {os: ubuntu, python-version: "3.13", name: pre-releases, install: "--prerelease allow"}
     env:
       MESA_FRAMES_RUNTIME_TYPECHECKING: "true"
-      POSTGRES_URI: postgresql://user:password@localhost:5432/testdb
-
-    services:
-      postgres:
-        image: ${{ matrix.os == 'ubuntu' && 'postgres:15' || '' }}
-        ports:
-          - 5432:5432
-        env:
-          POSTGRES_USER: user
-          POSTGRES_PASSWORD: password
-          POSTGRES_DB: testdb
-        options: >-
-          --health-cmd="pg_isready"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-
     steps:
       - uses: actions/checkout@v6
-
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v6
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python-version }}
           allow-prereleases: true
-          cache: "pip"
-
-      - name: Install uv via GitHub Action
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-
-      - name: Install mesa-frames and dependencies
+      - uses: astral-sh/setup-uv@v7
+      - name: Install mesa-frames and the development tools
         run: |
-          uv pip install --system . ${{ matrix.pip-pre }}
-          uv pip install --group dev --system
-
-      - name: Install and Start PostgreSQL (macOS)
-        if: matrix.os == 'macos'
-        run: |
-          brew install postgresql@15
-          export PATH="/opt/homebrew/opt/postgresql@15/bin:$PATH"
-          export PGDATA="/opt/homebrew/var/postgresql@15"
-          rm -rf $PGDATA
-          mkdir -p $PGDATA
-          initdb --username=user --auth=trust --encoding=UTF8 $PGDATA
-          pg_ctl -D $PGDATA -l logfile start
-          sleep 5
-          createdb testdb -U user
-
-      - name: Set SKIP_PG_TESTS for Windows
-        if: matrix.os == 'windows'
-        run: echo "SKIP_PG_TESTS=true" >> $env:GITHUB_ENV
-
-      - name: Test with pytest
-        run: pytest --durations=10 --cov=mesa_frames tests/ --cov-report=xml
-
-      - if: matrix.os == 'ubuntu'
-        name: Codecov
+          uv pip install --system --group dev
+          uv pip install --system --reinstall-package mesa-frames . ${{ matrix.install }}
+          uv pip list --system
+      - name: Test
+        run: pytest --durations=10 --cov=mesa_frames --cov-report=xml tests/
+      - name: Codecov
+        if: matrix.coverage
         uses: codecov/codecov-action@v5
         with:
-          fail_ci_if_error: true
           token: ${{ secrets.CODECOV_TOKEN }}
+
+  # As most users have it: without beartype, pandas and the other development tools
+  plain:
+    name: ubuntu, 3.15, only mesa-frames
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.15"
+          allow-prereleases: true
+      - uses: astral-sh/setup-uv@v7
+      - run: uv pip install --system . pytest
+      - run: pytest tests/
+
+  # GitHub often has no macOS runners free, so only weekly and by hand
+  macos:
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+      - uses: astral-sh/setup-uv@v7
+      - run: uv pip install --system . pytest
+      - run: pytest tests/

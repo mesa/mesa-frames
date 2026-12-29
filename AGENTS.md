@@ -21,7 +21,7 @@ Always run tools via uv: `uv run <command>`.
 
 ## Coding Style & Naming Conventions
 
-- Python 3.11+, 4-space indent, type hints required for public APIs.
+- Python 3.12+, 4-space indent, type hints required for public APIs.
 - Docstrings: NumPy style (validated by Ruff/pydoclint).
 - Formatting/linting: Ruff (formatter + lints). Fix on save if your IDE supports it.
 - Names: `CamelCase` for classes, `snake_case` for functions/attributes, tests as `test_<unit>.py` with `Test<Class>` groups.
