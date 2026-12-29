@@ -2,7 +2,7 @@
 
 from __future__ import annotations  # For forward references
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Collection, Iterable, Iterator
 from typing import Any, Self, overload
 
 import polars as pl
@@ -11,7 +11,9 @@ from mesa_frames.abstract.agentsetregistry import (
     AbstractAgentSetRegistry,
 )
 from mesa_frames.concrete.agentset import AgentSet
-from mesa_frames.types_ import AgentSetSelector
+
+_OneSelector = AgentSet | type[AgentSet] | str
+AgentSetSelector = _OneSelector | Collection[_OneSelector] | None
 
 
 class AgentSetRegistry(AbstractAgentSetRegistry):

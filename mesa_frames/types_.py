@@ -97,38 +97,6 @@ if IsEqual is not None:
 else:
     Infinity = float
 
-from typing_extensions import TypeAliasType
-
-# Selectors for choosing AgentSets at the registry level.
-# Use runtime-enforceable aliases while avoiding import cycles.
-# Strategy:
-# - At runtime, avoid importing agentset modules (which can create import
-#   cycles). Prefer lazy aliases via typing_extensions.TypeAliasType that take
-#   string targets. These allow runtime validators (for example beartype) to
-#   resolve names lazily instead of importing modules eagerly.
-
-AbstractAgentSetSelector = TypeAliasType(
-    "AbstractAgentSetSelector",
-    (
-        "mesa_frames.abstract.agentset.AbstractAgentSet | "
-        "type[mesa_frames.abstract.agentset.AbstractAgentSet] | "
-        "str | Collection["
-        "mesa_frames.abstract.agentset.AbstractAgentSet | "
-        "type[mesa_frames.abstract.agentset.AbstractAgentSet] | str] | None"
-    ),
-)
-
-AgentSetSelector = TypeAliasType(
-    "AgentSetSelector",
-    (
-        "mesa_frames.concrete.agentset.AgentSet | "
-        "type[mesa_frames.concrete.agentset.AgentSet] | "
-        "str | Collection["
-        "mesa_frames.concrete.agentset.AgentSet | "
-        "type[mesa_frames.concrete.agentset.AgentSet] | str] | None"
-    ),
-)
-
 __all__ = [
     # common
     "DataFrame",
@@ -140,9 +108,6 @@ __all__ = [
     "AgentMaskLiteral",
     "IdsLike",
     "ArrayLike",
-    # selectors
-    "AbstractAgentSetSelector",
-    "AgentSetSelector",
 ]
 
 ###----- Time ------###

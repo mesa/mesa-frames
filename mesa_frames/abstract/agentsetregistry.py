@@ -48,14 +48,12 @@ from typing import Any, Self, overload
 
 from numpy.random import Generator
 import mesa_frames
+from mesa_frames.abstract.agentset import AbstractAgentSet
 from mesa_frames.abstract.mixin import CopyMixin
-from mesa_frames.types_ import (
-    AbstractAgentSetSelector as AgentSetSelector,
-)
-from mesa_frames.types_ import (
-    BoolSeries,
-    Series,
-)
+from mesa_frames.types_ import BoolSeries, Series
+
+_OneSelector = AbstractAgentSet | type[AbstractAgentSet] | str
+AgentSetSelector = _OneSelector | Collection[_OneSelector] | None
 
 
 class AbstractAgentSetRegistry(CopyMixin):
