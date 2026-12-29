@@ -44,7 +44,7 @@ AgnosticMask = (
 )  # Any is a placeholder for any type if it's a single value
 AgentMaskLiteral = Literal["all", "active"]
 AgnosticAgentMask = Sequence[int] | int | AgentMaskLiteral | None
-AgnosticIds = int | Collection[int] | ndarray
+AgnosticIds = int | np.integer | Collection[int] | ndarray
 
 ###----- Polars Types -----###
 PolarsIndex = pl.Series | pl.DataFrame
@@ -82,7 +82,6 @@ IntoExpr = (
 )
 
 ###----- Generic -----###
-# GeoDataFrame = gpd.GeoDataFrame | gpl.GeoDataFrame
 DataFrame = pl.DataFrame
 DataFrameInput = PolarsDataFrameInput
 Series = pl.Series

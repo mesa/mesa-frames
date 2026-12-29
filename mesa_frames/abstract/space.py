@@ -81,13 +81,11 @@ from mesa_frames.types_ import (
     SpaceCoordinates,
 )
 
-ESPG = int
-
 
 class Space(CopyMixin, DataFrameMixin):
     """The Space class is an abstract class that defines the interface for all space classes in mesa_frames."""
 
-    _agents: DataFrame  # | GeoDataFrame  # Stores the agents placed in the space
+    _agents: DataFrame  # Stores the agents placed in the space
     _center_col_names: list[
         str
     ]  # The column names of the center pos/agents in the neighbors/neighborhood method (eg. ['dim_0_center', 'dim_1_center', ...] in Grids, ['node_id_center', 'edge_id_center'] in Networks)
@@ -481,7 +479,7 @@ class Space(CopyMixin, DataFrameMixin):
             )
         elif isinstance(agents, AbstractAgentSetRegistry):
             return self._srs_constructor(agents.ids, name="agent_id", dtype="int64")
-        elif isinstance(agents, Collection) and (
+        elif isinstance(agents, (list, tuple)) and (
             isinstance(agents[0], AbstractAgentSet)
             or isinstance(agents[0], AbstractAgentSetRegistry)
         ):
@@ -500,12 +498,16 @@ class Space(CopyMixin, DataFrameMixin):
                         self._srs_constructor(a.ids, name="agent_id", dtype="int64")
                     )
             return self._df_concat(ids, ignore_index=True)
-        elif isinstance(agents, int):
-            return self._srs_constructor([agents], name="agent_id", dtype="int64")
         else:  # IDsLike
+            if isinstance(agents, DataFrame):
+                agents = agents["unique_id"]
+            elif isinstance(agents, (int, np.integer)):
+                agents = [agents]
             ids = pl.Series("agent_id", agents)
             if not ids.dtype.is_integer():
                 raise TypeError(f"The ids of agents are integers, not {ids.dtype}.")
+            if ids.null_count():
+                raise ValueError("Some ids of agents are missing.")
             return ids.cast(pl.Int64)
 
     @abstractmethod
@@ -556,7 +558,7 @@ class Space(CopyMixin, DataFrameMixin):
         ...
 
     @property
-    def agents(self) -> DataFrame:  # | GeoDataFrame:
+    def agents(self) -> DataFrame:
         """Get the ids of the agents placed in the cell set, along with their coordinates or geometries.
 
         Returns
@@ -1379,7 +1381,9 @@ class AbstractGrid(AbstractDiscreteSpace):
                 raise ValueError(
                     "The length of the radius sequence must be equal to the number of positions/agents"
                 )
-            max_radius = pl.Series(radius, dtype=pl.Int64)
+            max_radius = pl.Series(radius)
+            if len(max_radius) and not max_radius.dtype.is_integer():
+                raise TypeError("The radius of a neighborhood is a whole number.")
             largest = max_radius.max() or 0
             offsets_df = self._get_offsets(largest, include_center)
             # Ring by ring, because one large radius would make a single join huge

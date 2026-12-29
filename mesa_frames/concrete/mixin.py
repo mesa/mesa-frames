@@ -17,22 +17,6 @@ classes, providing them with Polars-specific DataFrame functionality. It impleme
 the abstract methods defined in the DataFrameMixin, ensuring consistent DataFrame
 operations across the mesa-frames package.
 
-Usage:
-    The PolarsMixin is typically used in combination with other base classes:
-
-    from mesa_frames.abstract import AbstractAgentSet
-    from mesa_frames.concrete.mixin import PolarsMixin
-
-    class AgentSet(AgentSet, PolarsMixin):
-        def __init__(self, model):
-            super().__init__(model)
-            self.sets = pl.DataFrame()  # Initialize empty DataFrame
-
-        def some_method(self):
-            # Use Polars operations provided by the mixin
-            result = self._df_groupby(self.sets, 'some_column')
-            # ... further processing ...
-
 Features:
     - High-performance DataFrame operations using Polars
     - Support for both eager and lazy evaluation
@@ -78,7 +62,8 @@ class PolarsMixin(DataFrameMixin):
             if (
                 (have.is_integer() and dtype.is_integer())
                 or (have.is_float() and dtype.is_numeric())
-                or (have in (pl.Enum, pl.Categorical) and dtype == pl.String)
+                or {have.base_type(), dtype.base_type()}
+                <= {pl.Enum, pl.Categorical, pl.String}
                 or (same_kind and not have.is_nested())
             ):
                 casts[name] = have

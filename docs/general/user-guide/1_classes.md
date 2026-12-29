@@ -72,6 +72,10 @@ world.run_for(5)
 print(world.space.agents)
 ```
 
+- `place_to_empty` and `move_to_empty` raise an error if there are more agents than empty cells. Move fewer agents, for instance `self.space.move_to_empty(unhappy[: len(self.space.empty_cells)])`.
+- `place_agents(agents, cells)` and `move_agents(agents, cells)` use the cells you choose, such as `self.space.random_pos(n)` for `n` random cells that can already have agents in them.
+- `set_cells(cells, {"sugar": 5})` gives cells a property. `space.cells` has the cells with their properties and agents.
+
 `neighborhood_type` says which cells are neighbours:
 
 | Type | Cells within a radius | Radius 1 | Radius 2 |

@@ -1409,7 +1409,7 @@ class TestGrid:
         ).any(), "Found (1, 1) in the result"
 
         # 14 should be the max number of empty cells
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid_moore.sample_cells(15, cell_type="empty")
 
         # Test with 'available' cell_type
@@ -1420,7 +1420,7 @@ class TestGrid:
         counts = result.group_by("dim_0", "dim_1").agg(pl.len())
 
         # 16 should be the max number of available cells
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid_moore.sample_cells(17, cell_type="available")
 
         # Test with 'full' cell_type and no replacement
@@ -1440,7 +1440,7 @@ class TestGrid:
             )
         ).all()
         # 2 should be the max number of full cells
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid_moore.sample_cells(3, cell_type="full", with_replacement=False)
 
     def test_set_cells(self, model: Model):
@@ -1813,7 +1813,7 @@ class TestGrid:
         grid = Grid(model, [3, 3], capacity=2)
         grid.place_to_empty(agents)
         assert grid.empty_cells.is_empty()
-        with pytest.raises(AssertionError):
+        with pytest.raises(ValueError):
             grid.move_to_empty([1])
 
     def test_random_pos_includes_full_cells(self, model: Model):
@@ -1928,17 +1928,23 @@ class TestGrid:
         for column, size in ((4, 24), (5, 8)):
             assert len(cells.filter(dim_1_center=column)) == size
         assert len(cells) == 32
+        with pytest.raises(TypeError, match="whole number"):
+            grid.get_neighborhood(pl.Series([1.9]), pos=[4, 4])
 
     def test_hexagonal_directions(self, model: Model):
         grid = Grid(model, [9, 9], neighborhood_type="hexagonal", torus=True)
         with pytest.raises(NotImplementedError):
             grid.get_directions([0, 0], [4, 4])
 
-    def test_booleans_are_not_ids(self, model: Model):
+    def test_ways_to_write_agents(self, model: Model):
         grid = Grid(model, [3, 3])
-        grid.place_agents([1, 2], [[0, 0], [1, 1]])
+        grid.place_agents(np.int64(1), [0, 0])
+        grid.place_agents(model.sets[0].df[1:3], [[1, 1], [2, 2]])
+        assert grid.agents["agent_id"].sort().to_list() == [1, 2, 3]
         with pytest.raises(TypeError):
             grid.remove_agents([True, False])
+        with pytest.raises(ValueError, match="missing"):
+            grid.place_agents(pl.Series([4, None]), [[0, 1], [0, 2]])
 
     def test_negative_capacity(self, model: Model):
         with pytest.raises(ValueError):

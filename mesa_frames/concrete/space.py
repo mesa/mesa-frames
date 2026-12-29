@@ -75,9 +75,10 @@ class Grid(AbstractGrid, PolarsMixin):
                 coords, capacities = coords[capacities > 0], capacities[capacities > 0]
             if with_replacement:
                 if respect_capacity:
-                    assert n <= capacities.sum(), (
-                        "Requested sample size exceeds the total available capacity."
-                    )
+                    if n > capacities.sum():
+                        raise ValueError(
+                            f"There is only room for {int(capacities.sum())} agents, not {n}."
+                        )
 
                 sampled_coords = np.empty((0, coords.shape[1]), dtype=coords.dtype)
                 while len(sampled_coords) < n:
@@ -116,9 +117,10 @@ class Grid(AbstractGrid, PolarsMixin):
                 sampled_coords = sampled_coords[:n]
                 self.rng.shuffle(sampled_coords)
             else:
-                assert n <= len(coords), (
-                    "Requested sample size exceeds the number of available cells."
-                )
+                if n > len(coords):
+                    raise ValueError(
+                        f"There are only {len(coords)} such cells, not {n}."
+                    )
                 sampled_indices = self.rng.choice(len(coords), size=n, replace=False)
                 sampled_coords = coords[sampled_indices]
         else:

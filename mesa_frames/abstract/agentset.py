@@ -382,13 +382,9 @@ class AbstractAgentSet(CopyMixin, DataFrameMixin):
 
         Raises
         ------
-        AttributeError
-            If the model has no space attached.
+        ValueError
+            If the model has no space.
         """
-        if self.space is None:
-            raise AttributeError(
-                "Attempted to access `pos`, but the model has no space attached."
-            )
         pos = self._df_get_masked_df(
             df=self.space.agents, index_cols="agent_id", mask=self.index
         )

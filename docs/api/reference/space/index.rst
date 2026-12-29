@@ -11,7 +11,7 @@ Quick intro
 
 Currently we only support the ``Grid``. Typical usage:
 
-- Construct ``Grid(model, (width, height))`` and use ``place``/ ``move`` helpers to update agent positional columns.
+- Construct ``Grid(model, (width, height))`` and place or move agents on it. ``space.agents`` has their positions.
 - ``get_neighbors(radius, agents=...)`` returns a row for each pair of an agent and a neighbour. Join and group these to update the agents.
 - ``set_cells`` gives cells properties, such as an amount of sugar or a capacity.
 
