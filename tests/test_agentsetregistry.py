@@ -171,6 +171,24 @@ class TestAgentSetRegistry:
         fix_model.sets.do("step")
         assert list(fix_model.sets.keys()) == ["ExampleAgentSetB"]
 
+    def test_set_can_remove_another_set_during_do(self, fix_model: Model) -> None:
+        class Before(ExampleAgentSetB):
+            pass
+
+        class Removing(ExampleAgentSetA):
+            def step(self) -> None:
+                self.model.sets.remove([Before, After])
+
+        class After(ExampleAgentSetB):
+            pass
+
+        before, after = Before(fix_model), After(fix_model)
+        fix_model.sets.add([before, Removing(fix_model), after])
+        results = fix_model.sets.do("step", return_results=True)
+        assert list(results) == ["Before", "Removing"]
+        assert before["wealth"].to_list() == [12, 22, 32, 42]
+        assert after["wealth"].to_list() == [10, 20, 30, 40]  # It had no step
+
     # Public: get
     def test_get(self, fix_registry_with_two: AgentSetRegistry) -> None:
         reg = fix_registry_with_two
