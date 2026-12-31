@@ -85,6 +85,7 @@ class AgentSetRegistry(AbstractAgentSetRegistry):
         results = {
             agentset.name: getattr(agentset, method_name)(*args, **kwargs)
             for agentset in self._resolve_selector(sets)
+            if self._find(agentset)  # A set before it can have removed it
         }
         return results if return_results else self
 
